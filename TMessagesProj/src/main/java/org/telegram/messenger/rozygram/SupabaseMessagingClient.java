@@ -14,6 +14,10 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -180,6 +184,78 @@ public final class SupabaseMessagingClient {
         requestArray("POST", path, payload, accessToken, callback);
     }
 
+    /**
+     * Edits the text of a message owned by the current user.
+     */
+    public static void editTextMessage(String messageId, String newBody,
+                                       String accessToken, Callback callback) {
+        if (!isUuid(messageId) || !isValidToken(accessToken)) {
+            deliverError(callback, "A valid message and session are required", 0);
+            return;
+        }
+        String safeBody = newBody == null ? "" : newBody.trim();
+        if (safeBody.isEmpty() || safeBody.length() > MAX_MESSAGE_LENGTH) {
+            deliverError(callback, "Message must contain 1 to 10000 characters", 0);
+            return;
+        }
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("body", safeBody);
+            payload.put("edited_at", utcNow());
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare message update", 0);
+            return;
+        }
+        requestArray("PATCH", "/rest/v1/messages?id=eq." + messageId
+                + "&select=id,body,edited_at", payload, accessToken, callback);
+    }
+
+    /**
+     * Soft-deletes a message. The database policy only allows its sender to do this.
+     */
+    public static void deleteMessage(String messageId, String accessToken, Callback callback) {
+        if (!isUuid(messageId) || !isValidToken(accessToken)) {
+            deliverError(callback, "A valid message and session are required", 0);
+            return;
+        }
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("deleted_at", utcNow());
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare message deletion", 0);
+            return;
+        }
+        requestArray("PATCH", "/rest/v1/messages?id=eq." + messageId
+                + "&select=id,deleted_at", payload, accessToken, callback);
+    }
+
+    /**
+     * Updates the signed-in user's read cursor for a conversation.
+     */
+    public static void markConversationRead(String conversationId, String userId,
+                                            String accessToken, Callback callback) {
+        if (!isUuid(conversationId) || !isUuid(userId) || !isValidToken(accessToken)) {
+            deliverError(callback, "A valid conversation and session are required", 0);
+            return;
+        }
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("last_read_at", utcNow());
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare read position", 0);
+            return;
+        }
+        requestArray("PATCH", "/rest/v1/conversation_members?conversation_id=eq."
+                + conversationId + "&user_id=eq." + userId
+                + "&select=conversation_id,last_read_at", payload, accessToken, callback);
+    }
+
+    private static String utcNow() {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return format.format(new Date());
+    }
+
     private interface ResponseCallback {
         void onSuccess(String response);
         void onError(String message, int statusCode);
@@ -222,7 +298,7 @@ public final class SupabaseMessagingClient {
                 connection.setRequestProperty("Authorization", "Bearer " + accessToken);
                 connection.setRequestProperty("Accept", "application/json");
                 connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                if ("POST".equals(method)) {
+                if ("POST".equals(method) || "PATCH".equals(method)) {
                     connection.setRequestProperty("Prefer", "return=representation");
                     connection.setDoOutput(true);
                     byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
