@@ -1,7 +1,6 @@
-## Telegram messenger for Android
+## Rozygram for Android
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+Rozygram is an independent Android messaging app project. Its Android client is based on the open-source Telegram for Android codebase, with Rozygram-specific branding and plans for its own backend.
 
 ## Creating your Telegram Application
 
