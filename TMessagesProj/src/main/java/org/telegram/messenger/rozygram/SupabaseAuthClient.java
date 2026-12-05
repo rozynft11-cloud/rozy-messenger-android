@@ -19,9 +19,9 @@ import java.util.concurrent.Executors;
 /**
  * Minimal Supabase Auth REST client for Rozygram.
  *
- * This class deliberately does not persist access or refresh tokens.
- * Session storage must be added using Android Keystore-backed encryption
- * before wiring authentication into the production login flow.
+ * This class performs network requests only and never persists tokens.
+ * SupabaseSessionManager coordinates authentication with the encrypted,
+ * Android Keystore-backed SupabaseSessionStore.
  */
 public final class SupabaseAuthClient {
 
