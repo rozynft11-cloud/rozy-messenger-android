@@ -12,6 +12,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -47,6 +48,31 @@ public final class SupabaseProfileClient {
         }
         request("GET", "/rest/v1/profiles?id=eq." + userId + "&select=id,username,display_name,avatar_url,bio,created_at,updated_at",
                 null, accessToken, callback);
+    }
+
+    /**
+     * Searches public profiles by username prefix.
+     * Usernames are restricted to the same safe alphabet as the database constraint.
+     */
+    public static void searchProfiles(String usernamePrefix, String accessToken, Callback callback) {
+        String query = usernamePrefix == null ? "" : usernamePrefix.trim();
+        if (accessToken == null || accessToken.trim().isEmpty()) {
+            deliverError(callback, "A valid signed-in user session is required", 0);
+            return;
+        }
+        if (!query.matches("(?i)[a-z0-9_]{1,30}")) {
+            deliverError(callback, "Enter 1 to 30 letters, numbers or underscores", 0);
+            return;
+        }
+        try {
+            String encoded = URLEncoder.encode(query + "%", "UTF-8");
+            String path = "/rest/v1/profiles?select=id,username,display_name,avatar_url,bio"
+                    + "&username=ilike." + encoded
+                    + "&order=username.asc&limit=20";
+            request("GET", path, null, accessToken, callback);
+        } catch (Exception e) {
+            deliverError(callback, "Could not prepare profile search", 0);
+        }
     }
 
     public static void saveMyProfile(String userId, String accessToken, String username,
