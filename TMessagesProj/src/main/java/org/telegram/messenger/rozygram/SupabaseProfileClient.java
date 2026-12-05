@@ -81,14 +81,25 @@ public final class SupabaseProfileClient {
             deliverError(callback, "A valid signed-in user session is required", 0);
             return;
         }
+        if (username != null && !username.trim().isEmpty()
+                && !username.trim().matches("(?i)[a-z0-9_]{3,30}")) {
+            deliverError(callback, "Username must be 3 to 30 letters, numbers or underscores", 0);
+            return;
+        }
+        String safeDisplayName = displayName == null ? "" : displayName.trim();
+        String safeBio = bio == null ? "" : bio.trim();
+        if (safeDisplayName.length() > 64 || safeBio.length() > 160) {
+            deliverError(callback, "Display name is limited to 64 characters and bio to 160", 0);
+            return;
+        }
 
         JSONObject body = new JSONObject();
         try {
             body.put("id", userId);
             body.put("username", username == null || username.trim().isEmpty()
                     ? JSONObject.NULL : username.trim());
-            body.put("display_name", displayName == null ? "" : displayName.trim());
-            body.put("bio", bio == null ? "" : bio.trim());
+            body.put("display_name", safeDisplayName);
+            body.put("bio", safeBio);
         } catch (Exception e) {
             deliverError(callback, "Could not prepare profile data", 0);
             return;
