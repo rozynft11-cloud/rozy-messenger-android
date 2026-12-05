@@ -1,6 +1,6 @@
 
 
-name: Build Rozy Messenger APK
+name: Build Rozygram APK
 
 on:
   workflow_dispatch:
@@ -36,13 +36,13 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
-      - name: Build Rozy Messenger
+      - name: Build Rozygram
         run: ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Rozy-Messenger-APK
+          name: Rozygram-APK
           path: TMessagesProj_App/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7
