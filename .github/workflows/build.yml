@@ -4,6 +4,9 @@ name: Build Rozy Messenger APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - master
 
 jobs:
   build:
