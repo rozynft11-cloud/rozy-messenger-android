@@ -63,3 +63,11 @@ Deno.test("media filenames are NFC-normalized and length bounded", () => {
     throw new Error("Filename length was not capped at 100 characters");
   }
 });
+
+Deno.test("empty or fully stripped media filenames receive a safe fallback", () => {
+  for (const value of ["", "\u0000"]) {
+    if (sanitizeMediaFileName(value) !== "file") {
+      throw new Error("Empty filename did not receive the safe fallback");
+    }
+  }
+});
