@@ -19,7 +19,7 @@ type FirebaseServiceAccount = {
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://rozygram.app",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-rozygram-worker-token",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -41,15 +41,6 @@ function base64UrlEncodeBytes(bytes: Uint8Array): string {
 
 function base64UrlEncodeText(value: string): string {
   return base64UrlEncodeBytes(new TextEncoder().encode(value));
-}
-
-function constantTimeEqual(a: string, b: string): boolean {
-  const max = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < max; i++) {
-    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
-  }
-  return diff === 0;
 }
 
 async function getFcmAccessToken(account: FirebaseServiceAccount): Promise<string> {
@@ -149,14 +140,26 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-  const authorization = req.headers.get("Authorization") || "";
-  if (!serviceRoleKey || !constantTimeEqual(authorization, "Bearer " + serviceRoleKey)) {
-    return json({ error: "Service authentication required" }, 401);
+  const workerToken = req.headers.get("x-rozygram-worker-token") || "";
+  if (!serviceRoleKey || !workerToken) {
+    return json({ error: "Worker authentication required" }, 401);
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-  const firebaseJson = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") || "";
   if (!supabaseUrl) return json({ error: "Database configuration is missing" }, 503);
+
+  const supabase = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: workerAuthorized, error: workerAuthError } = await supabase.rpc(
+    "verify_rozygram_notification_worker_secret",
+    { p_secret: workerToken },
+  );
+  if (workerAuthError || workerAuthorized !== true) {
+    return json({ error: "Worker authentication failed" }, 401);
+  }
+
+  const firebaseJson = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") || "";
   if (!firebaseJson) {
     return json({ error: "Push provider is not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON." }, 503);
   }
@@ -185,9 +188,6 @@ Deno.serve(async (req: Request) => {
     // An empty request body is a valid request for the default batch size.
   }
 
-  const supabase = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
   const workerId = crypto.randomUUID();
   const { data: jobsData, error: claimError } = await supabase.rpc(
     "claim_rozygram_notifications",
