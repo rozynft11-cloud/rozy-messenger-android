@@ -180,6 +180,79 @@ public final class SupabaseSessionManager {
                 });
     }
 
+    /** Callback used by the app-facing block-list methods. */
+    public interface BlockListCallback {
+        void onSuccess(org.json.JSONArray data);
+        void onError(String message, int statusCode);
+    }
+
+    /** Loads the encrypted local session and fetches this user's server-side block list. */
+    public static void getBlockedUsers(Context context, BlockListCallback callback) {
+        withBlockSession(context, callback, (userId, token) ->
+                SupabaseBlockClient.getBlockedUsers(userId, token, asBlockCallback(callback)));
+    }
+
+    /** Creates a server-side block for another Rozygram account. */
+    public static void blockUser(Context context, String blockedUserId,
+                                 BlockListCallback callback) {
+        withBlockSession(context, callback, (userId, token) ->
+                SupabaseBlockClient.blockUser(userId, blockedUserId, token,
+                        asBlockCallback(callback)));
+    }
+
+    /** Removes a block created by the signed-in account. */
+    public static void unblockUser(Context context, String blockedUserId,
+                                   BlockListCallback callback) {
+        withBlockSession(context, callback, (userId, token) ->
+                SupabaseBlockClient.unblockUser(userId, blockedUserId, token,
+                        asBlockCallback(callback)));
+    }
+
+    private interface BlockSessionAction {
+        void run(String userId, String accessToken);
+    }
+
+    private static void withBlockSession(Context context, BlockListCallback callback,
+                                         BlockSessionAction action) {
+        try {
+            JSONObject session = SupabaseSessionStore.loadSession(context);
+            if (session == null) {
+                deliverBlockError(callback, "Sign in to Rozygram to manage blocked users", 0);
+                return;
+            }
+            JSONObject user = session.optJSONObject("user");
+            String userId = user == null ? "" : user.optString("id", "");
+            String accessToken = session.optString("access_token", "");
+            if (userId.isEmpty() || accessToken.isEmpty()) {
+                deliverBlockError(callback, "The Rozygram session is incomplete. Sign in again.", 0);
+                return;
+            }
+            action.run(userId, accessToken);
+        } catch (Exception e) {
+            deliverBlockError(callback, "Could not read the secure Rozygram session", 0);
+        }
+    }
+
+    private static SupabaseBlockClient.Callback asBlockCallback(BlockListCallback callback) {
+        return new SupabaseBlockClient.Callback() {
+            @Override
+            public void onSuccess(org.json.JSONArray data) {
+                if (callback != null) callback.onSuccess(data);
+            }
+
+            @Override
+            public void onError(String message, int statusCode) {
+                deliverBlockError(callback, message, statusCode);
+            }
+        };
+    }
+
+    private static void deliverBlockError(BlockListCallback callback,
+                                          String message, int statusCode) {
+        if (callback != null) callback.onError(
+                message == null ? "Unknown error" : message, statusCode);
+    }
+
     private static void persistSessionIfPresent(Context context, JSONObject response,
                                                 Callback callback) {
         if (response.has("access_token") && response.has("refresh_token")) {
