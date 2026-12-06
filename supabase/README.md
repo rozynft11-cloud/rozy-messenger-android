@@ -32,7 +32,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `POST /v1/invites`, `POST /v1/invites/join`, `POST /v1/invites/revoke` — expiring, use-limited invite links.
 - `GET /v1/conversations/settings?conversation_id=<uuid>`, `PATCH /v1/conversations/settings` — read/update group/channel metadata.
 - `POST /v1/messages` — send text/media-reference message.
-- `GET /v1/conversations/<uuid>/messages` — fetch conversation history.
+- `GET /v1/conversations/<uuid>/messages?limit=50&before=<ISO timestamp>` — fetch paginated conversation history.
 - `POST /v1/messages/edit`, `POST /v1/messages/delete` — edit/soft-delete own message.
 - `POST /v1/messages/read` — update read position.
 - `GET|POST|DELETE /v1/blocks` — list, block and unblock users.
