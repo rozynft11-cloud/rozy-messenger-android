@@ -379,7 +379,10 @@ public class RozygramHomeActivity extends Activity {
                             ? (peerName.isEmpty() ? "Личный чат" : peerName)
                             : (title.isEmpty() ? "Группа Rozygram" : title);
                     String preview = rowData.optString("last_message_body", "");
-                    if (preview.isEmpty()) preview = "Нет сообщений";
+                    if (preview.isEmpty()) {
+                        preview = rowData.optString("last_message_at", "").isEmpty()
+                                ? "Нет сообщений" : "Вложение";
+                    }
                     if (preview.length() > 54) preview = preview.substring(0, 51) + "…";
                     int unread = rowData.optInt("unread_count", 0);
                     String label = ("group".equals(kind) ? "Группа · " : "")
