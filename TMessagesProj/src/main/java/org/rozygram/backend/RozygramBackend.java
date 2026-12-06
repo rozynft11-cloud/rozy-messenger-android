@@ -129,6 +129,26 @@ public final class RozygramBackend {
                 accessToken, null, callback);
     }
 
+    public static void createGroupConversation(String accessToken, String title,
+                                               String[] memberUserIds, Callback callback) {
+        JSONObject body = new JSONObject();
+        JSONArray members = new JSONArray();
+        try {
+            body.put("group_title", title);
+            if (memberUserIds != null) {
+                for (String memberId : memberUserIds) {
+                    if (memberId != null && !memberId.isEmpty()) members.put(memberId);
+                }
+            }
+            body.put("member_ids", members);
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/rest/v1/rpc/create_group_conversation",
+                accessToken, body, callback);
+    }
+
     public static void createDirectConversation(String accessToken, String peerUserId,
                                                 Callback callback) {
         JSONObject body = new JSONObject();
