@@ -17,6 +17,7 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.rozygram.SupabaseMessagingClient;
+import org.telegram.messenger.rozygram.SupabaseProfileClient;
 import org.telegram.messenger.rozygram.SupabaseSessionManager;
 import org.telegram.messenger.rozygram.SupabaseSessionStore;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -172,32 +173,70 @@ public final class RozygramChatsFragment extends BaseFragment {
     }
 
     private void showCreateConversation() {
-        if (userId == null || userId.isEmpty()) {
+        if (userId == null || userId.isEmpty() || accessToken == null) {
             addMessage("Сначала войдите в аккаунт Rozygram.");
             return;
         }
-        EditText peerField = new EditText(context);
-        peerField.setHint("UUID пользователя, которого хотите добавить");
-        peerField.setSingleLine(true);
+        EditText searchField = new EditText(context);
+        searchField.setHint("Имя пользователя (username)");
+        searchField.setSingleLine(true);
         new AlertDialog.Builder(context)
-                .setTitle("Новый личный чат")
-                .setMessage("Введите ID другого пользователя Rozygram")
-                .setView(peerField)
+                .setTitle("Найти пользователя")
+                .setMessage("Введите начало username, чтобы найти человека в Rozygram")
+                .setView(searchField)
                 .setNegativeButton("Отмена", null)
-                .setPositiveButton("Создать", (dialog, which) -> {
-                    String peerId = peerField.getText().toString().trim();
-                    SupabaseMessagingClient.createConversation("direct", "",
-                            new String[]{userId, peerId}, accessToken,
-                            new SupabaseMessagingClient.IdCallback() {
+                .setPositiveButton("Найти", (dialog, which) -> {
+                    String query = searchField.getText().toString().trim();
+                    SupabaseProfileClient.searchProfiles(query, accessToken,
+                            new SupabaseProfileClient.Callback() {
                                 @Override
-                                public void onSuccess(String conversationId) {
-                                    loadConversations();
-                                    openConversation(conversationId, "Новый чат");
+                                public void onSuccess(JSONArray profiles) {
+                                    JSONArray found = new JSONArray();
+                                    java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+                                    for (int i = 0; i < profiles.length(); i++) {
+                                        JSONObject profile = profiles.optJSONObject(i);
+                                        if (profile == null || userId.equals(profile.optString("id"))) {
+                                            continue;
+                                        }
+                                        found.put(profile);
+                                        String name = profile.optString("display_name");
+                                        String username = profile.optString("username");
+                                        labels.add((name.isEmpty() ? "Пользователь" : name)
+                                                + (username.isEmpty() ? "" : "  @" + username));
+                                    }
+                                    if (found.length() == 0) {
+                                        status.setText("Пользователи не найдены");
+                                        return;
+                                    }
+                                    String[] items = labels.toArray(new String[0]);
+                                    new AlertDialog.Builder(context)
+                                            .setTitle("Выберите пользователя")
+                                            .setItems(items, (choiceDialog, index) -> {
+                                                JSONObject selected = found.optJSONObject(index);
+                                                if (selected == null) return;
+                                                String peerId = selected.optString("id");
+                                                String peerName = selected.optString("display_name");
+                                                SupabaseMessagingClient.createConversation("direct", "",
+                                                        new String[]{userId, peerId}, accessToken,
+                                                        new SupabaseMessagingClient.IdCallback() {
+                                                            @Override
+                                                            public void onSuccess(String conversationId) {
+                                                                loadConversations();
+                                                                openConversation(conversationId,
+                                                                        peerName.isEmpty() ? "Личный чат" : peerName);
+                                                            }
+
+                                                            @Override
+                                                            public void onError(String message, int statusCode) {
+                                                                status.setText("Не удалось создать чат: " + message);
+                                                            }
+                                                        });
+                                            }).show();
                                 }
 
                                 @Override
                                 public void onError(String message, int statusCode) {
-                                    status.setText("Не удалось создать чат: " + message);
+                                    status.setText("Поиск не выполнен: " + message);
                                 }
                             });
                 }).show();
