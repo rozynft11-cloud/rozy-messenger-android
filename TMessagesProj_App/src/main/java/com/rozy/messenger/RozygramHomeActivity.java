@@ -180,8 +180,25 @@ public class RozygramHomeActivity extends Activity {
         });
     }
 
+    private void updatePresence() {
+        if (userId == null || accessToken == null || userId.isEmpty() || accessToken.isEmpty()) return;
+        SupabaseDeviceClient.updateLastSeen(userId, accessToken, new SupabaseDeviceClient.Callback() {
+            @Override public void onSuccess() {}
+            @Override public void onError(String message, int statusCode) {
+                // Presence is best-effort and must not interrupt messaging.
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updatePresence();
+    }
+
     private void showChats() {
         closeRealtime();
+        updatePresence();
         activeConversationId = null;
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
         status.setText("Ваши чаты Rozygram");
