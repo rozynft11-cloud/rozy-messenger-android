@@ -80,6 +80,9 @@ android {
         }
 
         standalone {
+            // Third-party Android library projects (Media3, WebRTC, etc.) expose
+            // debug/release variants only. Resolve their standalone dependency to release.
+            matchingFallbacks = ['release']
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
