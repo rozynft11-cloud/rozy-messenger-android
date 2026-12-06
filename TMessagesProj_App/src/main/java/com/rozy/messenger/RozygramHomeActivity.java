@@ -107,6 +107,11 @@ public class RozygramHomeActivity extends Activity {
 
     private void showLogin() {
         closeRealtime();
+        session = null;
+        userId = null;
+        accessToken = null;
+        activeConversationId = null;
+        activeMessageInput = null;
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
         status.setText("Вход по номеру телефона");
         EditText phone = new EditText(this);
