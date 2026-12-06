@@ -22,6 +22,7 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.util.UUID;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import java.util.ArrayList;
  */
 public class RozygramHomeActivity extends Activity {
     private static final int PICK_ATTACHMENT = 701;
+    private static final int SAVE_ATTACHMENT = 702;
     private LinearLayout root;
     private TextView status;
     private JSONObject session;
@@ -41,6 +43,9 @@ public class RozygramHomeActivity extends Activity {
     private String activeConversationTitle;
     private EditText activeMessageInput;
     private SupabaseRealtimeClient realtimeClient;
+    private byte[] pendingDownloadBytes;
+    private String pendingDownloadMime;
+    private String pendingDownloadName;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -489,6 +494,10 @@ public class RozygramHomeActivity extends Activity {
                     LinearLayout.LayoutParams lp = matchWrap();
                     lp.setMargins(0, dp(3), 0, dp(3));
                     messages.addView(bubble, lp);
+                    if (!"text".equals(type) && !mediaPath.isEmpty()) {
+                        final String attachmentName = mediaPath.substring(mediaPath.lastIndexOf('/') + 1);
+                        bubble.setOnClickListener(view -> downloadAttachment(mediaPath, attachmentName));
+                    }
                     if (sender.equals(userId) && "text".equals(type)) {
                         final String messageId = message.optString("id");
                         final String originalText = message.optString("body");
@@ -538,6 +547,8 @@ public class RozygramHomeActivity extends Activity {
                         LinearLayout.LayoutParams imageLp = new LinearLayout.LayoutParams(-1, dp(180));
                         imageLp.setMargins(0, 0, 0, dp(8));
                         messages.addView(preview, imageLp);
+                        preview.setOnClickListener(view -> downloadAttachment(mediaPath,
+                                mediaPath.substring(mediaPath.lastIndexOf('/') + 1)));
                         SupabaseStorageClient.downloadFile(mediaPath, accessToken,
                                 new SupabaseStorageClient.DownloadCallback() {
                             @Override public void onSuccess(byte[] bytes, String contentType) {
@@ -562,10 +573,50 @@ public class RozygramHomeActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_ATTACHMENT) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null
+                    && pendingDownloadBytes != null) {
+                try (OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new IllegalStateException("Не удалось сохранить файл");
+                    output.write(pendingDownloadBytes);
+                    toast("Файл сохранён");
+                } catch (Exception e) {
+                    toast(e.getMessage() == null ? "Не удалось сохранить файл" : e.getMessage());
+                }
+            }
+            pendingDownloadBytes = null;
+            pendingDownloadMime = null;
+            pendingDownloadName = null;
+            return;
+        }
         if (requestCode != PICK_ATTACHMENT || resultCode != RESULT_OK || data == null || data.getData() == null) {
             return;
         }
         uploadSelectedFile(data.getData());
+    }
+
+    private void downloadAttachment(String path, String filename) {
+        status.setText("Загружаем вложение…");
+        SupabaseStorageClient.downloadFile(path, accessToken,
+                new SupabaseStorageClient.DownloadCallback() {
+            @Override public void onSuccess(byte[] bytes, String contentType) {
+                pendingDownloadBytes = bytes;
+                pendingDownloadMime = contentType == null || contentType.isEmpty()
+                        ? "application/octet-stream" : contentType.split(";")[0].trim();
+                pendingDownloadName = filename == null || filename.isEmpty()
+                        ? "rozygram-file" : filename;
+                Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                save.addCategory(Intent.CATEGORY_OPENABLE);
+                save.setType(pendingDownloadMime);
+                save.putExtra(Intent.EXTRA_TITLE, pendingDownloadName);
+                startActivityForResult(save, SAVE_ATTACHMENT);
+                status.setText(activeConversationTitle);
+            }
+            @Override public void onError(String error, int code) {
+                status.setText(activeConversationTitle);
+                toast(error);
+            }
+        });
     }
 
     private void closeRealtime() {
