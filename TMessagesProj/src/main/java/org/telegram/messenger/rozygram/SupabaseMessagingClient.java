@@ -184,6 +184,36 @@ public final class SupabaseMessagingClient {
         requestArray("POST", path, payload, accessToken, callback);
     }
 
+    /** Sends a media attachment after it has been uploaded to the private Rozygram bucket. */
+    public static void sendMediaMessage(String conversationId, String senderId, String storagePath,
+                                        String messageType, String caption, String accessToken,
+                                        Callback callback) {
+        if (!isUuid(conversationId) || !isUuid(senderId) || !isValidToken(accessToken)
+                || storagePath == null || storagePath.isEmpty()
+                || !("image".equals(messageType) || "video".equals(messageType) || "file".equals(messageType))) {
+            deliverError(callback, "Invalid media message", 0);
+            return;
+        }
+        String safeCaption = caption == null ? "" : caption.trim();
+        if (safeCaption.length() > MAX_MESSAGE_LENGTH) {
+            deliverError(callback, "Caption is too long", 0);
+            return;
+        }
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("conversation_id", conversationId);
+            payload.put("sender_id", senderId);
+            payload.put("body", safeCaption);
+            payload.put("message_type", messageType);
+            payload.put("media_path", storagePath);
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare media message", 0);
+            return;
+        }
+        requestArray("POST", "/rest/v1/messages?select=id,conversation_id,sender_id,body,message_type,media_path,created_at",
+                payload, accessToken, callback);
+    }
+
     /**
      * Edits the text of a message owned by the current user.
      */
