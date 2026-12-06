@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES, sanitizeMediaFileName } from "./media-policy.ts";
 import { sanitizeSearchTerm } from "./search-policy.ts";
 import { readJsonObject } from "./request-json.ts";
+import { validateMessagePayload } from "./message-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -125,16 +126,12 @@ Deno.serve(async (req: Request) => {
     if (path === "/v1/messages" && req.method === "POST") {
       const body = await readJsonObject(req);
       if (!body) return badRequest("A valid JSON object under 256 KB is required");
-      if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
-      if (typeof body.body !== "string" || !body.body.trim()) return badRequest("body is required");
-      if (body.body.length > 20000) return badRequest("Message is too long");
-      const messageType = body.message_type ?? "text";
-      if (!["text", "image", "video", "audio", "file"].includes(messageType)) return badRequest("Unsupported message_type");
+      const validation = validateMessagePayload(body);
+      if (!validation.ok) return badRequest(validation.error);
+      const message = validation.value;
       const { data, error } = await supabase.from("messages").insert({
-        conversation_id: body.conversation_id, sender_id: user.id, body: body.body,
-        message_type: messageType,
-        media_path: typeof body.media_path === "string" ? body.media_path : null,
-        reply_to: typeof body.reply_to === "string" ? body.reply_to : null,
+        conversation_id: message.conversation_id, sender_id: user.id, body: message.body,
+        message_type: message.message_type, media_path: message.media_path, reply_to: message.reply_to,
       }).select("id, conversation_id, sender_id, body, message_type, media_path, reply_to, created_at, edited_at").single();
       if (error) return json({ error: error.message }, 400);
       return json({ message: data }, 201);
