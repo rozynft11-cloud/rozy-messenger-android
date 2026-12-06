@@ -95,7 +95,7 @@ public final class RozygramChatsFragment extends BaseFragment {
                     status.setText("Не удалось прочитать аккаунт Rozygram");
                     return;
                 }
-                loadConversations();
+                checkProfileSetup();
             }
 
             @Override
@@ -105,6 +105,72 @@ public final class RozygramChatsFragment extends BaseFragment {
                 addMessage("Войдите в Rozygram по номеру телефона, чтобы открыть свои чаты.");
             }
         });
+    }
+
+    private void checkProfileSetup() {
+        SupabaseProfileClient.getMyProfile(userId, accessToken,
+                new SupabaseProfileClient.Callback() {
+                    @Override
+                    public void onSuccess(JSONArray profiles) {
+                        JSONObject profile = profiles.length() > 0 ? profiles.optJSONObject(0) : null;
+                        if (profile != null && !profile.optString("username").isEmpty()) {
+                            loadConversations();
+                            return;
+                        }
+                        showProfileSetup();
+                    }
+
+                    @Override
+                    public void onError(String message, int statusCode) {
+                        status.setText("Не удалось загрузить профиль: " + message);
+                        addMessage("Проверьте подключение и нажмите «Обновить».");
+                    }
+                });
+    }
+
+    private void showProfileSetup() {
+        LinearLayout fields = new LinearLayout(context);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dp(16), dp(8), dp(16), 0);
+        EditText name = new EditText(context);
+        name.setHint("Ваше имя");
+        name.setSingleLine(true);
+        name.setText("Новый пользователь");
+        fields.addView(name, new LinearLayout.LayoutParams(-1, -2));
+        EditText username = new EditText(context);
+        username.setHint("Username (например, rozy_user)");
+        username.setSingleLine(true);
+        username.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        fields.addView(username, new LinearLayout.LayoutParams(-1, -2));
+        new AlertDialog.Builder(context)
+                .setTitle("Настройте профиль Rozygram")
+                .setMessage("Придумайте username, чтобы друзья могли найти вас")
+                .setView(fields)
+                .setCancelable(false)
+                .setPositiveButton("Сохранить", (dialog, which) -> {
+                    String displayName = name.getText().toString().trim();
+                    String handle = username.getText().toString().trim();
+                    if (handle.length() < 3 || !handle.matches("(?i)[a-z0-9_]{3,30}")) {
+                        status.setText("Username: 3–30 символов, латинские буквы, цифры и _");
+                        showProfileSetup();
+                        return;
+                    }
+                    SupabaseProfileClient.saveMyProfile(userId, accessToken, handle,
+                            displayName.isEmpty() ? "Пользователь" : displayName, "",
+                            new SupabaseProfileClient.Callback() {
+                                @Override
+                                public void onSuccess(JSONArray saved) {
+                                    loadConversations();
+                                }
+
+                                @Override
+                                public void onError(String message, int statusCode) {
+                                    status.setText("Не удалось сохранить профиль: " + message);
+                                    showProfileSetup();
+                                }
+                            });
+                }).show();
     }
 
     private void loadConversations() {
