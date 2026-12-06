@@ -4,7 +4,7 @@ import { parseFirebaseServiceAccount } from "./firebase-config.ts";
 const valid = {
   project_id: "rozygram-prod-123",
   client_email: "firebase-adminsdk@example.iam.gserviceaccount.com",
-  private_key: "-----BEGIN PRIVATE KEY-----\\nZmFrZQ==\\n-----END PRIVATE KEY-----",
+  private_key: "-----BEGIN PRIVATE KEY-----\nZmFrZQ==\n-----END PRIVATE KEY-----",
 };
 
 Deno.test("accepts a structurally valid Firebase service account", () => {
