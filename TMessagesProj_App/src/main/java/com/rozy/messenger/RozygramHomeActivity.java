@@ -370,13 +370,23 @@ public class RozygramHomeActivity extends Activity {
                 for (int i = 0; i < data.length(); i++) {
                     JSONObject rowData = data.optJSONObject(i);
                     if (rowData == null) continue;
-                    JSONObject conversation = rowData.optJSONObject("conversation");
-                    if (conversation == null) continue;
-                    String id = conversation.optString("id");
-                    String kind = conversation.optString("kind", "direct");
-                    String title = conversation.optString("title");
-                    final String chatTitle = title.isEmpty() ? "Личный чат" : title;
-                    Button row = button((kind.equals("group") ? "Группа · " : "") + chatTitle);
+                    String id = rowData.optString("conversation_id");
+                    String kind = rowData.optString("kind", "direct");
+                    String title = rowData.optString("title", "");
+                    String peerName = rowData.optString("peer_display_name", "");
+                    if (peerName.isEmpty()) peerName = rowData.optString("peer_username", "");
+                    final String chatTitle = "direct".equals(kind)
+                            ? (peerName.isEmpty() ? "Личный чат" : peerName)
+                            : (title.isEmpty() ? "Группа Rozygram" : title);
+                    String preview = rowData.optString("last_message_body", "");
+                    if (preview.isEmpty()) preview = "Нет сообщений";
+                    if (preview.length() > 54) preview = preview.substring(0, 51) + "…";
+                    int unread = rowData.optInt("unread_count", 0);
+                    String label = ("group".equals(kind) ? "Группа · " : "")
+                            + chatTitle + "\\n" + preview
+                            + (unread > 0 ? "   ·   " + unread + " непрочит." : "");
+                    Button row = button(label);
+                    row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
                     list.addView(row, matchWrap());
                     row.setOnClickListener(v -> openConversation(id, chatTitle));
                 }
