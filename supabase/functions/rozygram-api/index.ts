@@ -109,16 +109,48 @@ Deno.serve(async (req: Request) => {
     }
     const messagesMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages$/i);
     if (messagesMatch && req.method === "GET") {
-      const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? "50"), 1), 100);
+      const requestedLimit = Number(url.searchParams.get("limit") ?? "50");
+      if (!Number.isInteger(requestedLimit) || requestedLimit < 1) {
+        return badRequest("limit must be a positive integer");
+      }
+      const limit = Math.min(requestedLimit, 100);
       let messagesQuery = supabase.from("messages")
         .select("id, conversation_id, sender_id, body, message_type, media_path, reply_to, created_at, edited_at")
         .eq("conversation_id", messagesMatch[1]).is("deleted_at", null);
+
       const before = url.searchParams.get("before");
-      if (before && !Number.isNaN(Date.parse(before))) messagesQuery = messagesQuery.lt("created_at", before);
+      const beforeId = url.searchParams.get("before_id");
+      if (beforeId && (!before || Number.isNaN(Date.parse(before)) ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(beforeId))) {
+        return badRequest("before and a valid before_id cursor must be supplied together");
+      }
+      if (beforeId && before) {
+        messagesQuery = messagesQuery.or(
+          "created_at.lt." + before + ",and(created_at.eq." + before + ",id.lt." + beforeId + ")"
+        );
+      } else if (before) {
+        if (Number.isNaN(Date.parse(before))) return badRequest("before must be a valid timestamp");
+        messagesQuery = messagesQuery.lt("created_at", before);
+      }
+
       const { data, error } = await messagesQuery
-        .order("created_at", { ascending: false }).limit(limit);
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(limit + 1);
       if (error) return json({ error: error.message }, 400);
-      return json({ messages: (data ?? []).reverse() });
+
+      const rows = data ?? [];
+      const hasMore = rows.length > limit;
+      const page = rows.slice(0, limit);
+      const messages = page.reverse();
+      const oldest = messages[0] ?? null;
+      return json({
+        messages,
+        has_more: hasMore,
+        next_cursor: hasMore && oldest
+          ? { created_at: oldest.created_at, id: oldest.id }
+          : null,
+      });
     }
 
     if (path === "/v1/search" && req.method === "GET") {
