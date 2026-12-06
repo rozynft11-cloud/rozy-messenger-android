@@ -15,7 +15,7 @@ The database has profiles, conversations (direct/group/channel), members, messag
 
 ## Migration source-of-truth status
 
-The live database currently reports **81 applied migration versions**. The repository contains **55 active migration source files**; 26 older applied versions still have no matching SQL files. All 55 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
+The live database currently reports **82 applied migration versions**. The repository contains **56 active migration source files**; 26 older applied versions still have no matching SQL files. All 56 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
 
 ## API v1
 
@@ -49,7 +49,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `GET /v1/media/download-url?path=<storage_path>` — obtain a 5-minute signed download URL.
 - `GET /v1/messages/attachments?message_id=<uuid>` — list message attachment metadata.
 
-Media files are stored privately (50 MB per file). Storage paths are scoped to conversation and uploader; reads require an active message or attachment reference, so unreferenced uploads and media from soft-deleted messages are not downloadable. The API verifies that the uploaded object exists and that its stored size and MIME metadata match the attachment request before recording it. Signed URLs expire and are not permanent public links.
+Media files are stored privately (50 MB per file). Storage paths are scoped to conversation and uploader; reads require an active message or attachment reference, so unreferenced uploads and media from soft-deleted messages are not downloadable. The API verifies that the uploaded object exists and that its stored size and MIME metadata match the attachment request before recording it. The attachment metadata table independently enforces the same 50 MiB maximum and the exact Storage MIME allowlist. Signed URLs expire and are not permanent public links.
 
 ## Security
 
