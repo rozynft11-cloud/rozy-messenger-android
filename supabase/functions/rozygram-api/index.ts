@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
-import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES } from "./media-policy.ts";
+import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES, sanitizeMediaFileName } from "./media-policy.ts";
 import { sanitizeSearchTerm } from "./search-policy.ts";
 
 const corsHeaders = {
@@ -330,7 +330,7 @@ Deno.serve(async (req: Request) => {
       const { data: membership, error: membershipError } = await supabase.from("conversation_members")
         .select("conversation_id").eq("conversation_id", body.conversation_id).eq("user_id", user.id).maybeSingle();
       if (membershipError || !membership) return json({ error: "Conversation not found" }, 404);
-      const safeName = body.file_name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
+      const safeName = sanitizeMediaFileName(body.file_name);
       const storagePath = body.conversation_id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
       const { data, error } = await supabase.storage.from("rozygram-media").createSignedUploadUrl(storagePath);
       if (error) return json({ error: error.message }, 400);
