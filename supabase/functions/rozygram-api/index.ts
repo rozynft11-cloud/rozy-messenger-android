@@ -110,9 +110,12 @@ Deno.serve(async (req: Request) => {
     const messagesMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages$/i);
     if (messagesMatch && req.method === "GET") {
       const limit = Math.min(Math.max(Number(url.searchParams.get("limit") ?? "50"), 1), 100);
-      const { data, error } = await supabase.from("messages")
+      let messagesQuery = supabase.from("messages")
         .select("id, conversation_id, sender_id, body, message_type, media_path, reply_to, created_at, edited_at")
-        .eq("conversation_id", messagesMatch[1]).is("deleted_at", null)
+        .eq("conversation_id", messagesMatch[1]).is("deleted_at", null);
+      const before = url.searchParams.get("before");
+      if (before && !Number.isNaN(Date.parse(before))) messagesQuery = messagesQuery.lt("created_at", before);
+      const { data, error } = await messagesQuery
         .order("created_at", { ascending: false }).limit(limit);
       if (error) return json({ error: error.message }, 400);
       return json({ messages: (data ?? []).reverse() });
