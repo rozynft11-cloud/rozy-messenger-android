@@ -392,6 +392,21 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ unblocked: true });
     }
+
+    if (path === "/v1/conversations/members/role" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.conversation_id !== "string" || typeof body.user_id !== "string" ||
+          !["admin", "member"].includes(body.role)) {
+        return badRequest("conversation_id, user_id and role (admin/member) are required");
+      }
+      const { error } = await supabase.rpc("set_conversation_member_role", {
+        target_conversation_id: body.conversation_id,
+        target_user_id: body.user_id,
+        new_role: body.role,
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ updated: true });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
