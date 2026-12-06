@@ -42,7 +42,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `GET /v1/media/download-url?path=<storage_path>` — obtain a 5-minute signed download URL.
 - `GET /v1/messages/attachments?message_id=<uuid>` — list message attachment metadata.
 
-Media files are stored privately. Storage paths are scoped to conversation and uploader. Signed URLs expire and are not permanent public links.
+Media files are stored privately (50 MB per file). Storage paths are scoped to conversation and uploader. Signed URLs expire and are not permanent public links.
 
 ## Security
 
@@ -50,10 +50,10 @@ Media files are stored privately. Storage paths are scoped to conversation and u
 - The mobile client must use only the publishable/anon key; never embed a service-role key.
 - Row Level Security protects profiles, conversations, members, messages, reactions, attachments, pins, blocks and device tokens.
 - Media bucket policies restrict upload/read/delete to conversation members and uploader paths.
-- Security advisor last checked: no findings.
+- Anonymous execution of privileged channel RPCs is revoked. The advisor still flags the authenticated-only SECURITY DEFINER RPCs for review; each checks `auth.uid()`, has a fixed search path and enforces role/membership checks. Re-run the advisor after each migration.
 
 ## Remaining work before Telegram independence
 
-This is a live Rozygram backend foundation, not yet a complete production replacement for Telegram. The Android app still contains Telegram networking and has not been migrated to these endpoints. Still required: configure and test SMS OTP delivery provider, integrate Supabase Auth in the existing Android app, implement a push worker using real FCM/APNs credentials, wire client-side realtime subscriptions, migrate every Android message/media path, implement invite links/advanced channel moderation and test at scale. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
+This is a live Rozygram backend foundation, not yet a complete production replacement for Telegram. The Android app still contains Telegram networking and has not been migrated to these endpoints. Still required: configure and test an SMS OTP provider (current project logs show `phone_provider_disabled`), integrate Supabase Auth in the existing Android app, implement a push worker using real FCM/APNs credentials, wire client-side realtime subscriptions, migrate every Android message/media path, implement invite links/advanced channel moderation and test at scale. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
 
 The current Supabase project is provider-hosted infrastructure in the EU region, not a physical server owned/operated by Rozygram. It removes Telegram as the messaging backend once the client is migrated, but remains dependent on Supabase as infrastructure provider.
