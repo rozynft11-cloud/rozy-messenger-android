@@ -198,7 +198,6 @@ Deno.serve(async (req: Request) => {
   const jobs = (jobsData || []) as NotificationJob[];
   let delivered = 0;
   let retried = 0;
-  let terminalFailures = 0;
   let staleClaims = 0;
   let fcmAccessToken = "";
 
