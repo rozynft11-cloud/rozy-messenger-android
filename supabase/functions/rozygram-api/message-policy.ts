@@ -59,3 +59,23 @@ export function validateMessagePayload(
     },
   };
 }
+
+export function isMessageUuid(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+export function validateMessageEditPayload(
+  input: MessagePayloadInput,
+): { ok: true; value: { message_id: string; body: string } } | { ok: false; error: string } {
+  if (!isMessageUuid(input.message_id)) {
+    return { ok: false, error: "message_id must be a valid UUID" };
+  }
+  if (typeof input.body !== "string") {
+    return { ok: false, error: "body must be a string" };
+  }
+  if (input.body.length > 20000) {
+    return { ok: false, error: "Message is too long" };
+  }
+  return { ok: true, value: { message_id: input.message_id, body: input.body } };
+}
