@@ -1,6 +1,9 @@
 package org.telegram.messenger.rozygram;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.Intent;
@@ -178,9 +181,18 @@ public class RozygramHomeActivity extends Activity {
         });
     }
 
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 703);
+        }
+    }
+
     private void showChats() {
         closeRealtime();
         RozygramPushManager.registerCurrentToken(this, userId, accessToken);
+        requestNotificationPermissionIfNeeded();
         activeConversationId = null;
         loadOlderButton = null;
         loadedMessages = new JSONArray();
