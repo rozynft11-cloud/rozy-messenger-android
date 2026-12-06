@@ -53,3 +53,13 @@ Deno.test("media filenames cannot inject folder separators", () => {
   const actual = sanitizeMediaFileName("a/b\\c..png");
   if (actual.includes("/") || actual.includes(String.fromCharCode(92))) throw new Error("Path separator survived filename sanitization");
 });
+
+Deno.test("media filenames are NFC-normalized and length bounded", () => {
+  const decomposed = "Cafe\\u0301.png";
+  if (sanitizeMediaFileName(decomposed) !== "Café.png") {
+    throw new Error("Filename was not normalized to NFC");
+  }
+  if (sanitizeMediaFileName("a".repeat(150)).length !== 100) {
+    throw new Error("Filename length was not capped at 100 characters");
+  }
+});
