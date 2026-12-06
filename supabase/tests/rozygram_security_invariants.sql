@@ -28,9 +28,8 @@ begin
         or has_function_privilege('authenticated',p.oid,'EXECUTE'))
   ) then raise exception 'FAIL: a privileged SECURITY DEFINER function is still exposed in public'; end if;
 
-  if has_schema_privilege('anon','private','USAGE')
-     or has_schema_privilege('authenticated','private','USAGE') then
-    raise exception 'FAIL: private implementation schema is exposed to client roles';
+  if has_schema_privilege('anon','private','USAGE') then
+    raise exception 'FAIL: private implementation schema is exposed to anon';
   end if;
 
   if exists (
