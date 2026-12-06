@@ -211,18 +211,18 @@ Deno.serve(async (req: Request) => {
         .select("conversation_id").eq("conversation_id", body.conversation_id).eq("user_id", user.id).maybeSingle();
       if (membershipError || !membership) return json({ error: "Conversation not found" }, 404);
       const safeName = body.file_name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 100);
-      const storagePath = user.id + "/" + body.conversation_id + "/" + crypto.randomUUID() + "-" + safeName;
+      const storagePath = body.conversation_id + "/" + user.id + "/" + crypto.randomUUID() + "-" + safeName;
       const { data, error } = await supabase.storage.from("rozygram-media").createSignedUploadUrl(storagePath);
       if (error) return json({ error: error.message }, 400);
       return json({ path: storagePath, token: data.token, signed_url: data.signedUrl, bucket: "rozygram-media" });
     }
     if (path === "/v1/media/attach" && req.method === "POST") {
       const body = await req.json();
-      if (typeof body.message_id !== "string" || typeof body.path !== "string" ||
+      if (typeof body.message_id !== "string" || typeof body.conversation_id !== "string" || typeof body.path !== "string" ||
           typeof body.file_name !== "string" || typeof body.mime_type !== "string") {
-        return badRequest("message_id, path, file_name and mime_type are required");
+        return badRequest("message_id, conversation_id, path, file_name and mime_type are required");
       }
-      if (!body.path.startsWith(user.id + "/")) return json({ error: "Invalid media path" }, 403);
+      if (!body.path.startsWith(body.conversation_id + "/" + user.id + "/")) return json({ error: "Invalid media path" }, 403);
       const size = Number(body.size_bytes);
       if (!Number.isSafeInteger(size) || size < 1 || size > 104857600) return badRequest("Invalid file size");
       const { data, error } = await supabase.from("message_attachments").insert({
