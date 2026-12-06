@@ -34,6 +34,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `GET /v1/conversations/<uuid>/messages` — fetch conversation history.
 - `POST /v1/messages/edit`, `POST /v1/messages/delete` — edit/soft-delete own message.
 - `POST /v1/messages/read` — update read position.
+- `GET|POST|DELETE /v1/blocks` — list, block and unblock users.
 - `GET|POST /v1/reactions`, `POST /v1/reactions/remove` — list/add/remove own reactions.
 - `GET|POST|DELETE /v1/conversations/<uuid>/pins` — list/pin/unpin (admin/owner).
 - `POST /v1/presence` — update last-seen timestamp.
