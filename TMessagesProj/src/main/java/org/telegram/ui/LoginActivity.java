@@ -3066,6 +3066,86 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             String phone = PhoneFormat.stripExceptNumbers("" + codeField.getText() + phoneField.getText());
+
+            // Rozygram phone authentication: do not send this login attempt to Telegram.
+            if (activityMode == MODE_LOGIN) {
+                String phoneE164 = "+" + phone;
+                if (!phoneE164.matches("^\\\\+[1-9][0-9]{7,14}$")) {
+                    needShowAlert(getString(R.string.RestorePasswordNoEmailTitle),
+                            "Введите номер в международном формате");
+                    needHideProgress(false);
+                    return;
+                }
+                nextPressed = true;
+                needShowProgress(0, false);
+                org.telegram.messenger.rozygram.SupabaseSessionManager.requestPhoneCode(
+                        phoneE164,
+                        new org.telegram.messenger.rozygram.SupabaseSessionManager.Callback() {
+                            @Override
+                            public void onSuccess(org.json.JSONObject response) {
+                                nextPressed = false;
+                                needHideProgress(false);
+                                if (getParentActivity() == null) {
+                                    return;
+                                }
+                                EditText smsCodeField = new EditText(getParentActivity());
+                                smsCodeField.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+                                smsCodeField.setSingleLine(true);
+                                smsCodeField.setHint("Код из SMS");
+                                smsCodeField.setFilters(new android.text.InputFilter[]{
+                                        new android.text.InputFilter.LengthFilter(8)
+                                });
+                                AlertDialog.Builder codeDialog = new AlertDialog.Builder(getParentActivity());
+                                codeDialog.setTitle("Подтверждение Rozygram");
+                                codeDialog.setMessage("Введите код, отправленный на " + phoneE164);
+                                codeDialog.setView(smsCodeField);
+                                codeDialog.setNegativeButton(getString(R.string.Cancel), null);
+                                codeDialog.setPositiveButton("Подтвердить", (dialog, which) -> {
+                                    String smsCode = smsCodeField.getText().toString().trim();
+                                    if (!smsCode.matches("[0-9]{4,8}")) {
+                                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle),
+                                                "Введите код из SMS (4–8 цифр)");
+                                        return;
+                                    }
+                                    nextPressed = true;
+                                    needShowProgress(0, false);
+                                    org.telegram.messenger.rozygram.SupabaseSessionManager.verifyPhoneCode(
+                                            getParentActivity(), phoneE164, smsCode,
+                                            new org.telegram.messenger.rozygram.SupabaseSessionManager.Callback() {
+                                                @Override
+                                                public void onSuccess(org.json.JSONObject session) {
+                                                    nextPressed = false;
+                                                    needHideProgress(false);
+                                                    if (getParentActivity() != null) {
+                                                        needShowAlert("Rozygram",
+                                                                "Номер подтверждён. Защищённая сессия Rozygram сохранена на этом устройстве. Подключение экранов чатов ещё продолжается.");
+                                                    }
+                                                }
+
+                                                @Override
+                                                public void onError(String message, int statusCode) {
+                                                    nextPressed = false;
+                                                    needHideProgress(false);
+                                                    if (getParentActivity() != null) {
+                                                        needShowAlert("Не удалось подтвердить номер", message);
+                                                    }
+                                                }
+                                            });
+                                });
+                                showDialog(codeDialog.create());
+                            }
+
+                            @Override
+                            public void onError(String message, int statusCode) {
+                                nextPressed = false;
+                                needHideProgress(false);
+                                if (getParentActivity() != null) {
+                                    needShowAlert("Не удалось отправить SMS", message);
+                                }
+                            }
+                        });
+                return;
+            }
             if (activityMode == MODE_LOGIN) {
                 if (getParentActivity() instanceof LaunchActivity) {
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
