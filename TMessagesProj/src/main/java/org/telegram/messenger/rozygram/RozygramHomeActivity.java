@@ -398,6 +398,46 @@ public class RozygramHomeActivity extends Activity {
                     LinearLayout.LayoutParams lp = matchWrap();
                     lp.setMargins(0, dp(3), 0, dp(3));
                     messages.addView(bubble, lp);
+                    if (sender.equals(userId) && "text".equals(type) && !message.optString("deleted_at").isEmpty() == false) {
+                        final String messageId = message.optString("id");
+                        final String originalText = message.optString("body");
+                        bubble.setOnLongClickListener(view -> {
+                            new AlertDialog.Builder(RozygramHomeActivity.this)
+                                    .setTitle("Сообщение")
+                                    .setItems(new String[]{"Изменить", "Удалить"}, (dialog, choice) -> {
+                                        if (choice == 0) {
+                                            EditText edit = new EditText(RozygramHomeActivity.this);
+                                            edit.setText(originalText);
+                                            new AlertDialog.Builder(RozygramHomeActivity.this)
+                                                    .setTitle("Изменить сообщение")
+                                                    .setView(edit)
+                                                    .setNegativeButton("Отмена", null)
+                                                    .setPositiveButton("Сохранить", (d, w) ->
+                                                            SupabaseMessagingClient.editTextMessage(
+                                                                    messageId, edit.getText().toString(),
+                                                                    accessToken, new SupabaseMessagingClient.Callback() {
+                                                                @Override public void onSuccess(JSONArray ignored) {
+                                                                    loadMessages(id, messages);
+                                                                }
+                                                                @Override public void onError(String error, int code) { toast(error); }
+                                                            })).show();
+                                        } else {
+                                            new AlertDialog.Builder(RozygramHomeActivity.this)
+                                                    .setMessage("Удалить это сообщение?")
+                                                    .setNegativeButton("Отмена", null)
+                                                    .setPositiveButton("Удалить", (d, w) ->
+                                                            SupabaseMessagingClient.deleteMessage(
+                                                                    messageId, accessToken, new SupabaseMessagingClient.Callback() {
+                                                                @Override public void onSuccess(JSONArray ignored) {
+                                                                    loadMessages(id, messages);
+                                                                }
+                                                                @Override public void onError(String error, int code) { toast(error); }
+                                                            })).show();
+                                        }
+                                    }).show();
+                            return true;
+                        });
+                    }
                     if ("image".equals(type) && !mediaPath.isEmpty()) {
                         ImageView preview = new ImageView(RozygramHomeActivity.this);
                         preview.setAdjustViewBounds(true);
