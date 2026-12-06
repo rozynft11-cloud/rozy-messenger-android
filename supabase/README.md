@@ -15,7 +15,7 @@ The database has profiles, conversations (direct/group/channel), members, messag
 
 ## Migration source-of-truth status
 
-The live database currently reports **75 applied migration versions**. The repository contains **49 active migration source files**; 26 older applied versions still have no matching SQL files. All 49 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
+The live database currently reports **77 applied migration versions**. The repository contains **51 active migration source files**; 26 older applied versions still have no matching SQL files. All 51 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
 
 ## API v1
 
@@ -60,7 +60,7 @@ Media files are stored privately (50 MB per file). Storage paths are scoped to c
 - Direct table updates cannot change conversation membership roles or user IDs; clients can update only `last_read_at`. Owners cannot leave a group/channel until ownership transfer is implemented.
 - API rate-limit RPC accepts only the server's known route buckets and rejects caller-supplied limits above 120 requests per minute. Collection endpoints return bounded pages (50–100 rows for search/reactions/attachments/pins/blocks).
 - Group creation caps the final group at 200 total members (including its owner), rejects oversized raw member arrays and deduplicates invitees. Direct admin additions and invite-link joins enforce the same 200-member cap; invite joins serialize on the conversation row to prevent concurrent over-capacity joins.
-- Anonymous execution of privileged channel RPCs is revoked. The advisor still flags the authenticated-only SECURITY DEFINER RPCs for review; each checks `auth.uid()`, has a fixed search path and enforces role/membership checks. Re-run the advisor after each migration.
+- Privileged RPC implementations are stored in the non-exposed `private` schema with fixed empty search paths and explicit `auth.uid()`/role checks. The public RPC names remain as `SECURITY INVOKER` wrappers for the existing mobile client and API, preserving compatibility without exposing privileged implementations through PostgREST. The only remaining security-linter warning is the provider-installed `pg_net` extension metadata being registered in `public`; its actual functions and tables are in `net`, and it is not relocatable, so it was left unchanged to avoid breaking scheduled HTTP jobs.
 
 ## Remaining work before Telegram independence
 
