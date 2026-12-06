@@ -14,6 +14,10 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -97,14 +101,13 @@ public final class SupabaseDeviceClient {
         }
         JSONObject body = new JSONObject();
         try {
-            body.put("last_seen_at", "now()");
+            SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+            format.setTimeZone(TimeZone.getTimeZone("UTC"));
+            body.put("last_seen_at", format.format(new Date()));
         } catch (Exception e) {
             deliverError(callback, "Could not prepare presence update", 0);
             return;
         }
-        // PostgREST does not evaluate SQL expressions in JSON values. Use the
-        // server-generated timestamp supplied by the database default/trigger instead.
-        body = new JSONObject();
         request("PATCH", "/rest/v1/profiles?id=eq." + userId,
                 body, accessToken, false, callback);
     }
