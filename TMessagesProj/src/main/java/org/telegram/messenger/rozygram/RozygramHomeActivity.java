@@ -39,6 +39,7 @@ public class RozygramHomeActivity extends Activity {
     private String activeConversationId;
     private String activeConversationTitle;
     private EditText activeMessageInput;
+    private SupabaseRealtimeClient realtimeClient;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -316,6 +317,7 @@ public class RozygramHomeActivity extends Activity {
     }
 
     private void openConversation(String id, String title) {
+        closeRealtime();
         activeConversationId = id;
         activeConversationTitle = title;
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
@@ -350,6 +352,19 @@ public class RozygramHomeActivity extends Activity {
         composer.addView(send, new LinearLayout.LayoutParams(dp(58), dp(52)));
         root.addView(composer, matchWrap());
         loadMessages(id, messages);
+        realtimeClient = new SupabaseRealtimeClient();
+        realtimeClient.subscribe(id, accessToken, new SupabaseRealtimeClient.Callback() {
+            @Override public void onConnected() {
+                status.setText(activeConversationTitle + " · онлайн");
+            }
+            @Override public void onChange(JSONObject change) {
+                loadMessages(id, messages);
+            }
+            @Override public void onError(String message) {
+                status.setText(activeConversationTitle + " · переподключение");
+            }
+            @Override public void onClosed() {}
+        });
         attach.setOnClickListener(v -> {
             Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             picker.addCategory(Intent.CATEGORY_OPENABLE);
@@ -475,6 +490,19 @@ public class RozygramHomeActivity extends Activity {
             return;
         }
         uploadSelectedFile(data.getData());
+    }
+
+    private void closeRealtime() {
+        if (realtimeClient != null) {
+            realtimeClient.close();
+            realtimeClient = null;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        closeRealtime();
+        super.onDestroy();
     }
 
     private void uploadSelectedFile(Uri uri) {
