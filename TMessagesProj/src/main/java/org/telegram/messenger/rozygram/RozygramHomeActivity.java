@@ -398,7 +398,7 @@ public class RozygramHomeActivity extends Activity {
                     LinearLayout.LayoutParams lp = matchWrap();
                     lp.setMargins(0, dp(3), 0, dp(3));
                     messages.addView(bubble, lp);
-                    if (sender.equals(userId) && "text".equals(type) && !message.optString("deleted_at").isEmpty() == false) {
+                    if (sender.equals(userId) && "text".equals(type)) {
                         final String messageId = message.optString("id");
                         final String originalText = message.optString("body");
                         bubble.setOnLongClickListener(view -> {
