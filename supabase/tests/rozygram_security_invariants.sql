@@ -1,0 +1,61 @@
+-- Run with the Supabase SQL editor or `supabase test db` after applying migrations.
+-- These assertions are read-only and fail fast if a security invariant regresses.
+do $tests$
+begin
+  if exists (
+    select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public' and c.relkind='r' and not c.relrowsecurity
+  ) then raise exception 'FAIL: a public application table has RLS disabled'; end if;
+
+  if has_table_privilege('authenticated','public.conversations','INSERT')
+     or has_table_privilege('authenticated','public.conversation_members','INSERT')
+     or has_table_privilege('authenticated','public.messages','UPDATE') then
+    raise exception 'FAIL: a direct table write bypass is still granted';
+  end if;
+
+  if has_column_privilege('authenticated','public.profiles','last_seen_at','UPDATE')
+     or has_column_privilege('authenticated','public.profiles','created_at','UPDATE') then
+    raise exception 'FAIL: a server-owned profile timestamp is client-editable';
+  end if;
+  if not has_column_privilege('authenticated','public.profiles','bio','UPDATE') then
+    raise exception 'FAIL: expected profile content update privilege is missing';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and (has_function_privilege('anon',p.oid,'EXECUTE')
+        or has_function_privilege('authenticated',p.oid,'EXECUTE'))
+  ) then raise exception 'FAIL: a privileged SECURITY DEFINER function is still exposed in public'; end if;
+
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='private' and p.proname in (
+      'create_conversation','create_group_conversation','create_direct_conversation',
+      'add_conversation_member','create_conversation_invite','join_conversation_invite',
+      'edit_own_message','soft_delete_own_message','validate_rozygram_message_insert',
+      'validate_rozygram_attachment_insert','consume_internal_rate_limit'
+    ) and (not p.prosecdef or not coalesce(p.proconfig @> array['search_path=""'],false))
+  ) then raise exception 'FAIL: a private privileged implementation lacks SECURITY DEFINER or a fixed search_path'; end if;
+
+  if not exists(select 1 from pg_trigger where tgname='validate_rozygram_message_before_insert' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='validate_rozygram_attachment_before_insert' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='enforce_rozygram_conversation_create_rate_limit' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='enforce_rozygram_membership_add_rate_limit' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='enforce_rozygram_reaction_rate_limit' and not tgisinternal) then
+    raise exception 'FAIL: a required integrity or rate-limit trigger is missing';
+  end if;
+
+  if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
+     or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
+     or not exists(select 1 from pg_indexes where schemaname='public' and indexname='messages_active_media_path_idx') then
+    raise exception 'FAIL: a required identity/media index is missing';
+  end if;
+
+  if not exists(select 1 from cron.job where jobname='rozygram-notification-dispatch' and active)
+     or not exists(select 1 from cron.job where jobname='rozygram-daily-cleanup' and active)
+     or not exists(select 1 from cron.job where jobname='rozygram-media-orphan-cleanup' and active) then
+    raise exception 'FAIL: a required scheduled backend worker is inactive';
+  end if;
+end;
+$tests$;
