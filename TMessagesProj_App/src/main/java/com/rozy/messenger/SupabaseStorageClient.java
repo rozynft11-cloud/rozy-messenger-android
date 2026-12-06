@@ -185,7 +185,7 @@ public final class SupabaseStorageClient {
 
     private static boolean validPath(String path) {
         return path != null && path.matches(
-                "[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|png|webp|gif|mp4|m4a|mp3|ogg|webm|pdf|txt|zip|doc|docx|xls|xlsx|pptx)");
+                "[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|png|webp|gif|mp4|m4a|mp3|ogg|webm|pdf|txt|zip|bin|doc|docx|xls|xlsx|pptx)");
     }
     private static boolean isUuid(String value) {
         return value != null && value.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
