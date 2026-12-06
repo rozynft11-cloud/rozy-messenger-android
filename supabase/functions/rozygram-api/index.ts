@@ -21,7 +21,7 @@ Deno.serve(async (req: Request) => {
   const rawPath = url.pathname.startsWith("/rozygram-api/") ? url.pathname.slice("/rozygram-api".length) : url.pathname;
   const path = rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
   if (path === "/health" && req.method === "GET") {
-    return json({ service: "Rozygram API", status: "online", version: 1 });
+    return json({ service: "Rozygram API", status: "online", version: 19 });
   }
 
   const authorization = req.headers.get("Authorization");
