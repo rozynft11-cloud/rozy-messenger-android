@@ -368,6 +368,30 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ revoked: true });
     }
+
+    if (path === "/v1/blocks" && req.method === "GET") {
+      const { data, error } = await supabase.from("user_blocks")
+        .select("blocked_id,created_at,profiles!user_blocks_blocked_id_fkey(username,display_name,avatar_url)")
+        .eq("blocker_id", user.id).order("created_at", { ascending: false });
+      if (error) return json({ error: error.message }, 400);
+      return json({ blocks: data ?? [] });
+    }
+    if (path === "/v1/blocks" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.user_id !== "string" || body.user_id === user.id) return badRequest("A different user_id is required");
+      const { error } = await supabase.from("user_blocks")
+        .upsert({ blocker_id: user.id, blocked_id: body.user_id }, { onConflict: "blocker_id,blocked_id" });
+      if (error) return json({ error: error.message }, 400);
+      return json({ blocked: true }, 201);
+    }
+    if (path === "/v1/blocks" && req.method === "DELETE") {
+      const blockedId = url.searchParams.get("user_id");
+      if (!blockedId) return badRequest("user_id is required");
+      const { error } = await supabase.from("user_blocks")
+        .delete().eq("blocker_id", user.id).eq("blocked_id", blockedId);
+      if (error) return json({ error: error.message }, 400);
+      return json({ unblocked: true });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
