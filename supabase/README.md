@@ -15,7 +15,7 @@ The database has profiles, conversations (direct/group/channel), members, messag
 
 ## Migration source-of-truth status
 
-The live database currently reports **69 applied migration versions**. The repository contains **43 active migration source files**; 26 older applied versions still have no matching SQL files. All 43 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
+The live database currently reports **71 applied migration versions**. The repository contains **45 active migration source files**; 26 older applied versions still have no matching SQL files. All 45 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
 
 ## API v1
 
@@ -87,6 +87,10 @@ Authenticated clients can no longer insert directly into `conversations` or `con
 ## Scheduled operational cleanup
 
 A private cleanup function runs daily at 03:17 UTC through `pg_cron`. It removes expired or revoked invite records after 30 days, rate-limit buckets older than 2 days, processed notification records older than 30 days, and terminal failed notification records older than 90 days. The function is in the non-exposed `private` schema; execution is denied to `anon` and `authenticated` and granted only to `service_role` (the scheduled database job runs with its database owner privileges). The cleanup function was manually invoked once after deployment and returned zero deletions, confirming it executed without changing current records.
+
+## Orphaned media cleanup
+
+A separate `rozygram-media-cleanup` Edge Function is scheduled daily at 04:17 UTC. It deletes only media objects older than **7 days** that are not referenced by either `messages.media_path` or `message_attachments.storage_path`. It authenticates with the same Vault-backed worker credential as the push dispatcher, runs in batches of at most 1000 candidates (100 deletions per Storage request), and is restricted to the service role. A manual test returned HTTP 200 with zero candidates; no files were deleted during the test.
 
 ## Phone sign-in provider
 
