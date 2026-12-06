@@ -2,6 +2,8 @@ package org.telegram.ui;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,7 +23,12 @@ import org.telegram.messenger.rozygram.SupabaseModerationClient;
 import org.telegram.messenger.rozygram.SupabaseProfileClient;
 import org.telegram.messenger.rozygram.SupabaseSessionManager;
 import org.telegram.messenger.rozygram.SupabaseSessionStore;
+import org.telegram.messenger.rozygram.SupabaseStorageClient;
 import org.telegram.ui.ActionBar.BaseFragment;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 
 public final class RozygramChatsFragment extends BaseFragment {
 
@@ -33,6 +40,8 @@ public final class RozygramChatsFragment extends BaseFragment {
     private String userId;
     private String accessToken;
     private String activeConversationId;
+    private static final int REQUEST_ROZYGRAM_MEDIA = 7412;
+    private TextView activeMessagesView;
 
     @Override
     protected View createView(Context context) {
@@ -406,10 +415,21 @@ public final class RozygramChatsFragment extends BaseFragment {
         input.setHint("Сообщение");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        Button attach = new Button(context);
+        attach.setText("＋");
+        attach.setContentDescription("Прикрепить фото, видео или файл");
+        composer.addView(attach, new LinearLayout.LayoutParams(-2, dp(52)));
         Button send = new Button(context);
         send.setText("Отправить");
         composer.addView(send, new LinearLayout.LayoutParams(-2, dp(52)));
         content.addView(composer, new LinearLayout.LayoutParams(-1, -2));
+        activeMessagesView = messages;
+        attach.setOnClickListener(v -> {
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            picker.addCategory(Intent.CATEGORY_OPENABLE);
+            picker.setType("*/*");
+            startActivityForResult(picker, REQUEST_ROZYGRAM_MEDIA);
+        });
 
         send.setOnClickListener(v -> {
             String body = input.getText().toString().trim();
@@ -433,6 +453,81 @@ public final class RozygramChatsFragment extends BaseFragment {
         });
         refresh.setOnClickListener(v -> refreshMessages(conversationId, messages));
         refreshMessages(conversationId, messages);
+    }
+
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_ROZYGRAM_MEDIA || resultCode != android.app.Activity.RESULT_OK
+                || data == null || data.getData() == null) return;
+        uploadSelectedMedia(data.getData());
+    }
+
+    private void uploadSelectedMedia(Uri uri) {
+        if (activeConversationId == null || userId == null || accessToken == null) {
+            status.setText("Сначала откройте чат");
+            return;
+        }
+        try {
+            android.app.Activity activity = getParentActivity();
+            if (activity == null) return;
+            String mime = activity.getContentResolver().getType(uri);
+            if (mime == null) mime = "application/octet-stream";
+            final String contentType = mime;
+            status.setText("Подготавливаем файл…");
+            File temp = File.createTempFile("rozygram_media_", ".upload", activity.getCacheDir());
+            long total = 0;
+            try (InputStream input = activity.getContentResolver().openInputStream(uri);
+                 FileOutputStream output = new FileOutputStream(temp)) {
+                if (input == null) throw new IllegalStateException("Не удалось открыть выбранный файл");
+                byte[] buffer = new byte[16384];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    total += count;
+                    if (total > 20L * 1024L * 1024L) {
+                        throw new IllegalArgumentException("Максимальный размер файла — 20 МБ");
+                    }
+                    output.write(buffer, 0, count);
+                }
+            } catch (Exception e) {
+                temp.delete();
+                throw e;
+            }
+            final File upload = temp;
+            final String type = contentType.startsWith("image/") ? "image"
+                    : contentType.startsWith("video/") ? "video" : "file";
+            SupabaseStorageClient.uploadFile(activeConversationId, userId, upload,
+                    contentType, accessToken, new SupabaseStorageClient.UploadCallback() {
+                        @Override
+                        public void onSuccess(String storagePath) {
+                            upload.delete();
+                            status.setText("Файл загружен, отправляем сообщение…");
+                            SupabaseMessagingClient.sendMediaMessage(activeConversationId, userId,
+                                    storagePath, type, "", accessToken,
+                                    new SupabaseMessagingClient.Callback() {
+                                        @Override
+                                        public void onSuccess(JSONArray result) {
+                                            status.setText("Файл отправлен");
+                                            if (activeMessagesView != null) {
+                                                refreshMessages(activeConversationId, activeMessagesView);
+                                            }
+                                        }
+                                        @Override
+                                        public void onError(String message, int statusCode) {
+                                            status.setText("Файл загружен, но сообщение не отправлено: " + message);
+                                        }
+                                    });
+                        }
+                        @Override
+                        public void onError(String message, int statusCode) {
+                            upload.delete();
+                            status.setText("Не удалось загрузить файл: " + message);
+                        }
+                    });
+        } catch (Exception e) {
+            status.setText(e.getMessage() == null ? "Не удалось подготовить файл" : e.getMessage());
+        }
     }
 
     private void refreshMessages(String conversationId, TextView target) {
