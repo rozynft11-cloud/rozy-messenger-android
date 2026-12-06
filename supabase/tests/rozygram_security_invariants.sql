@@ -212,12 +212,20 @@ begin
 
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
       and cmd='INSERT' and 'authenticated'=any(roles)
+      and coalesce(with_check,'') like '%rozygram-media%'
+      and coalesce(with_check,'') like '%foldername%'
+      and coalesce(with_check,'') like '%auth.uid%'
       and coalesce(with_check,'') like '%conversation_members%')
      or not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
       and cmd='SELECT' and 'authenticated'=any(roles)
+      and coalesce(qual,'') like '%rozygram-media%'
       and coalesce(qual,'') like '%messages%')
      or not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
-      and cmd='DELETE' and 'authenticated'=any(roles)) then
+      and cmd='DELETE' and 'authenticated'=any(roles)
+      and coalesce(qual,'') like '%rozygram-media%'
+      and coalesce(qual,'') like '%foldername%'
+      and coalesce(qual,'') like '%auth.uid%'
+      and coalesce(qual,'') like '%conversation_members%') then
     raise exception 'FAIL: scoped Rozygram media Storage policies are incomplete';
   end if;
 
