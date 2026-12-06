@@ -247,8 +247,7 @@ public class RozygramHomeActivity extends Activity {
 
     private void createDirect(String peerId, String name) {
         status.setText("Создаём личный чат…");
-        SupabaseMessagingClient.createConversation("direct", "",
-                new String[]{userId, peerId}, accessToken,
+        SupabaseMessagingClient.createDirectConversation(peerId, accessToken,
                 new SupabaseMessagingClient.IdCallback() {
             @Override public void onSuccess(String id) { openConversation(id, name); }
             @Override public void onError(String message, int code) { toast(message); }
