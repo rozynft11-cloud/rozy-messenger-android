@@ -17,6 +17,7 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.rozygram.SupabaseMessagingClient;
+import org.telegram.messenger.rozygram.SupabaseModerationClient;
 import org.telegram.messenger.rozygram.SupabaseProfileClient;
 import org.telegram.messenger.rozygram.SupabaseSessionManager;
 import org.telegram.messenger.rozygram.SupabaseSessionStore;
@@ -282,20 +283,39 @@ public final class RozygramChatsFragment extends BaseFragment {
                                                 if (selected == null) return;
                                                 String peerId = selected.optString("id");
                                                 String peerName = selected.optString("display_name");
-                                                SupabaseMessagingClient.createConversation("direct", "",
-                                                        new String[]{userId, peerId}, accessToken,
-                                                        new SupabaseMessagingClient.IdCallback() {
-                                                            @Override
-                                                            public void onSuccess(String conversationId) {
-                                                                openConversation(conversationId,
-                                                                        peerName.isEmpty() ? "Личный чат" : peerName);
+                                                String[] actions = {"Открыть чат", "Заблокировать пользователя"};
+                                                new AlertDialog.Builder(context)
+                                                        .setTitle(peerName.isEmpty() ? "Пользователь Rozygram" : peerName)
+                                                        .setItems(actions, (actionDialog, actionIndex) -> {
+                                                            if (actionIndex == 1) {
+                                                                new AlertDialog.Builder(context)
+                                                                        .setTitle("Заблокировать пользователя?")
+                                                                        .setMessage("Этот пользователь будет добавлен в ваш список блокировки.")
+                                                                        .setNegativeButton("Отмена", null)
+                                                                        .setPositiveButton("Заблокировать", (confirmDialog, which) ->
+                                                                                SupabaseModerationClient.blockUser(peerId, accessToken,
+                                                                                        (success, message, statusCode) -> {
+                                                                                            status.setText(success
+                                                                                                    ? "Пользователь заблокирован"
+                                                                                                    : "Ошибка блокировки: " + message);
+                                                                                        })).show();
+                                                                return;
                                                             }
+                                                            SupabaseMessagingClient.createConversation("direct", "",
+                                                                    new String[]{userId, peerId}, accessToken,
+                                                                    new SupabaseMessagingClient.IdCallback() {
+                                                                        @Override
+                                                                        public void onSuccess(String conversationId) {
+                                                                            openConversation(conversationId,
+                                                                                    peerName.isEmpty() ? "Личный чат" : peerName);
+                                                                        }
 
-                                                            @Override
-                                                            public void onError(String message, int statusCode) {
-                                                                status.setText("Не удалось создать чат: " + message);
-                                                            }
-                                                        });
+                                                                        @Override
+                                                                        public void onError(String message, int statusCode) {
+                                                                            status.setText("Не удалось создать чат: " + message);
+                                                                        }
+                                                                    });
+                                                        }).show();
                                             }).show();
                                 }
 
