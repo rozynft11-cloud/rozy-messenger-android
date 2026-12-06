@@ -1,0 +1,4 @@
+project_id = "jdspifgirznhyhcxtkdi"
+
+[functions.rozygram-api]
+verify_jwt = false
