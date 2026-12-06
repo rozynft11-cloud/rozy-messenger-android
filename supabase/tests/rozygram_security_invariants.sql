@@ -98,6 +98,19 @@ begin
     where id='rozygram-media' and not public and file_size_limit=52428800
   ) then raise exception 'FAIL: Rozygram media bucket must remain private with a 50 MB limit'; end if;
 
+  if not exists(
+    select 1 from pg_constraint
+    where conrelid='public.message_attachments'::regclass
+      and conname='message_attachments_size_bytes_check'
+      and pg_get_constraintdef(oid) like '%52428800%'
+  ) then raise exception 'FAIL: attachment metadata size limit must match the 50 MB storage bucket'; end if;
+
+  if not exists(
+    select 1 from pg_constraint
+    where conrelid='public.message_attachments'::regclass
+      and conname='message_attachments_mime_type_check'
+  ) then raise exception 'FAIL: attachment metadata MIME allowlist is missing'; end if;
+
   if exists(
     select 1 from pg_policies
     where schemaname='storage' and tablename='objects' and cmd='UPDATE'
