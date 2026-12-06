@@ -3399,12 +3399,40 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                         new org.telegram.messenger.rozygram.SupabaseSessionManager.Callback() {
                                             @Override
                                             public void onSuccess(org.json.JSONObject session) {
-                                                nextPressed = false;
-                                                needHideProgress(false);
-                                                if (getParentActivity() != null) {
-                                                    needShowAlert("Rozygram",
-                                                            "Номер подтверждён. Защищённая сессия Rozygram сохранена на этом устройстве. Подключение экранов чатов ещё продолжается.");
+                                                String userId = session.optJSONObject("user") == null
+                                                        ? "" : session.optJSONObject("user").optString("id");
+                                                String accessToken = session.optString("access_token");
+                                                if (userId.isEmpty() || accessToken.isEmpty()) {
+                                                    nextPressed = false;
+                                                    needHideProgress(false);
+                                                    if (getParentActivity() != null) {
+                                                        needShowAlert("Rozygram", "Сессия получена, но данные профиля отсутствуют.");
+                                                    }
+                                                    return;
                                                 }
+                                                org.telegram.messenger.rozygram.SupabaseProfileClient.saveMyProfile(
+                                                        userId, accessToken, null, "Новый пользователь", "",
+                                                        new org.telegram.messenger.rozygram.SupabaseProfileClient.Callback() {
+                                                            @Override
+                                                            public void onSuccess(org.json.JSONArray profiles) {
+                                                                nextPressed = false;
+                                                                needHideProgress(false);
+                                                                if (getParentActivity() != null) {
+                                                                    needShowAlert("Rozygram",
+                                                                            "Номер подтверждён. Сессия сохранена, профиль Rozygram создан. Подключение экранов чатов ещё продолжается.");
+                                                                }
+                                                            }
+
+                                                            @Override
+                                                            public void onError(String message, int statusCode) {
+                                                                nextPressed = false;
+                                                                needHideProgress(false);
+                                                                if (getParentActivity() != null) {
+                                                                    needShowAlert("Rozygram",
+                                                                            "Сессия сохранена, но профиль не удалось создать: " + message);
+                                                                }
+                                                            }
+                                                        });
                                             }
 
                                             @Override
