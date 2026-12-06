@@ -35,6 +35,7 @@ jobs:
             supabase/functions/rozygram-api/media-policy_test.ts \
             supabase/functions/rozygram-api/search-policy_test.ts \
             supabase/functions/rozygram-api/request-json_test.ts \
+            supabase/functions/rozygram-api/message-policy_test.ts \
             supabase/functions/rozygram-notifications/request-batch_test.ts \
             supabase/functions/rozygram-notifications/firebase-config_test.ts \
             supabase/functions/rozygram-media-cleanup/request-batch_test.ts
