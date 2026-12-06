@@ -34,8 +34,8 @@ public final class SupabaseModerationClient {
         void onError(String message, int statusCode);
     }
 
-    public static void getBlockedUsers(String accessToken, UsersCallback callback) {
-        if (!isToken(accessToken)) {
+    public static void getBlockedUsers(String userId, String accessToken, UsersCallback callback) {
+        if (!isUuid(userId) || !isToken(accessToken)) {
             deliverUsersError(callback, "A valid Rozygram session is required", 0);
             return;
         }
@@ -43,7 +43,7 @@ public final class SupabaseModerationClient {
             HttpURLConnection connection = null;
             try {
                 connection = (HttpURLConnection) new URL(SUPABASE_URL
-                        + "/rest/v1/user_blocks?select=blocked_id,created_at&order=created_at.desc").openConnection();
+                        + "/rest/v1/user_blocks?select=blocked_id,created_at&blocker_id=eq." + userId + "&order=created_at.desc").openConnection();
                 connection.setRequestMethod("GET");
                 connection.setConnectTimeout(15000);
                 connection.setReadTimeout(20000);
