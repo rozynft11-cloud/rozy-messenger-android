@@ -457,8 +457,7 @@ public final class RozygramChatsFragment extends BaseFragment {
 
 
     @Override
-    public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_ROZYGRAM_MEDIA || resultCode != android.app.Activity.RESULT_OK
                 || data == null || data.getData() == null) return;
         uploadSelectedMedia(data.getData());
