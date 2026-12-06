@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
       }
       const size = Number(body.size_bytes);
       if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("File size must be between 1 byte and 50 MB");
-      const allowedMime = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|wav|webm)|application\/(pdf|zip|octet-stream)|text\/plain)$/i;
+      const allowedMime = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|wav|webm)|application\/(pdf|zip|octet-stream|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.ms-excel|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.presentationml\.presentation)|text\/plain)$/i;
       if (!allowedMime.test(body.mime_type)) return badRequest("Unsupported file type");
       const { data: membership, error: membershipError } = await supabase.from("conversation_members")
         .select("conversation_id").eq("conversation_id", body.conversation_id).eq("user_id", user.id).maybeSingle();
@@ -273,6 +273,14 @@ Deno.serve(async (req: Request) => {
         return badRequest("message_id, conversation_id, path, file_name and mime_type are required");
       }
       if (!body.path.startsWith(body.conversation_id + "/" + user.id + "/")) return json({ error: "Invalid media path" }, 403);
+      const pathParts = body.path.split("/");
+      if (pathParts.length !== 3 || !pathParts[2]) return badRequest("Invalid media path");
+      const { data: uploadedFiles, error: storageListError } = await supabase.storage
+        .from("rozygram-media")
+        .list(pathParts[0] + "/" + pathParts[1], { search: pathParts[2], limit: 10 });
+      if (storageListError) return json({ error: "Unable to verify uploaded media" }, 400);
+      const uploadedFile = (uploadedFiles ?? []).find((file: any) => file.name === pathParts[2]);
+      if (!uploadedFile) return json({ error: "Uploaded file was not found" }, 404);
       const { data: targetMessage, error: targetMessageError } = await supabase.from("messages")
         .select("id,conversation_id,sender_id").eq("id", body.message_id).maybeSingle();
       if (targetMessageError || !targetMessage || targetMessage.sender_id !== user.id ||
@@ -281,6 +289,10 @@ Deno.serve(async (req: Request) => {
       }
       const size = Number(body.size_bytes);
       if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("Invalid file size");
+      const actualSize = Number(uploadedFile.metadata?.size ?? uploadedFile.metadata?.contentLength);
+      const actualMime = String(uploadedFile.metadata?.mimetype ?? uploadedFile.metadata?.contentType ?? "").toLowerCase();
+      if (!Number.isSafeInteger(actualSize) || actualSize !== size) return badRequest("Uploaded file size does not match metadata");
+      if (!actualMime || actualMime !== body.mime_type.toLowerCase()) return badRequest("Uploaded file type does not match metadata");
       const { data, error } = await supabase.from("message_attachments").insert({
         message_id: body.message_id, uploaded_by: user.id, storage_path: body.path,
         file_name: body.file_name.slice(0, 255), mime_type: body.mime_type.slice(0, 120), size_bytes: size,
