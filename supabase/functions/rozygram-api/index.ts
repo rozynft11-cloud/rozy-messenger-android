@@ -3,7 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
-  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
 };
 
 function json(data: unknown, status = 200) {
@@ -125,12 +125,16 @@ Deno.serve(async (req: Request) => {
         return badRequest("before and a valid before_id cursor must be supplied together");
       }
       if (beforeId && before) {
+        const cursorTime = Date.parse(before);
+        if (Number.isNaN(cursorTime)) return badRequest("before must be a valid timestamp");
+        const safeBefore = new Date(cursorTime).toISOString();
         messagesQuery = messagesQuery.or(
-          "created_at.lt." + before + ",and(created_at.eq." + before + ",id.lt." + beforeId + ")"
+          "created_at.lt." + safeBefore + ",and(created_at.eq." + safeBefore + ",id.lt." + beforeId + ")"
         );
       } else if (before) {
-        if (Number.isNaN(Date.parse(before))) return badRequest("before must be a valid timestamp");
-        messagesQuery = messagesQuery.lt("created_at", before);
+        const cursorTime = Date.parse(before);
+        if (Number.isNaN(cursorTime)) return badRequest("before must be a valid timestamp");
+        messagesQuery = messagesQuery.lt("created_at", new Date(cursorTime).toISOString());
       }
 
       const { data, error } = await messagesQuery
@@ -248,7 +252,7 @@ Deno.serve(async (req: Request) => {
         return badRequest("conversation_id, file_name and mime_type are required");
       }
       const size = Number(body.size_bytes);
-      if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("File size must be between 1 byte and 100 MB");
+      if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("File size must be between 1 byte and 50 MB");
       const allowedMime = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|wav|webm)|application\/(pdf|zip|octet-stream)|text\/plain)$/i;
       if (!allowedMime.test(body.mime_type)) return badRequest("Unsupported file type");
       const { data: membership, error: membershipError } = await supabase.from("conversation_members")
