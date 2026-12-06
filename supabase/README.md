@@ -90,6 +90,8 @@ A private cleanup function runs daily at 03:17 UTC through `pg_cron`. It removes
 
 Write-rate limits are enforced inside database triggers as well as at the API edge, so direct Supabase REST/RPC calls cannot bypass them. Per-user limits cover conversation creation (20/min), invite creation (20/min), adding/joining memberships (30/min), message sends (120/min), attachment registration (30/min), reaction writes (60/min), profile changes (20/min), block changes (30/min), device-token changes (20/min), conversation settings (30/min), pins (60/min), and read-cursor updates (120/min). The service role is exempt for trusted server-side work.
 
+A read-only regression suite lives at `supabase/tests/rozygram_security_invariants.sql`. It asserts RLS coverage, denied direct write privileges, non-exposed privileged RPC implementations, fixed search paths, critical integrity/rate-limit triggers, required indexes and active cron jobs. It was executed successfully against the live project after the latest migrations.
+
 ## Orphaned media cleanup
 
 A separate `rozygram-media-cleanup` Edge Function is scheduled daily at 04:17 UTC. It deletes only media objects older than **7 days** that are not referenced by any active message or active attachment; media belonging only to soft-deleted messages becomes eligible for cleanup after the same grace period. It authenticates with the same Vault-backed worker credential as the push dispatcher, runs in batches of at most 1000 candidates (100 deletions per Storage request), and is restricted to the service role. A manual test returned HTTP 200 with zero candidates; no files were deleted during the test.
