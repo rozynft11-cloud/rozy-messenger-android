@@ -109,7 +109,29 @@ begin
     select 1 from pg_constraint
     where conrelid='public.message_attachments'::regclass
       and conname='message_attachments_mime_type_check'
-  ) then raise exception 'FAIL: attachment metadata MIME allowlist is missing'; end if;
+      and pg_get_constraintdef(oid) like all (array[
+        '%image/jpeg%',
+        '%image/png%',
+        '%image/webp%',
+        '%image/gif%',
+        '%video/mp4%',
+        '%video/webm%',
+        '%audio/mpeg%',
+        '%audio/mp4%',
+        '%audio/ogg%',
+        '%audio/webm%',
+        '%application/pdf%',
+        '%text/plain%',
+        '%application/zip%',
+        '%application/msword%',
+        '%application/vnd.openxmlformats-officedocument.wordprocessingml.document%',
+        '%application/vnd.ms-excel%',
+        '%application/vnd.openxmlformats-officedocument.spreadsheetml.sheet%',
+        '%application/vnd.openxmlformats-officedocument.presentationml.presentation%',
+        '%application/x-zip-compressed%',
+        '%application/octet-stream%'
+      ])
+  ) then raise exception 'FAIL: attachment metadata MIME allowlist is incomplete or differs from Storage'; end if;
 
   if exists(
     select 1 from pg_policies
