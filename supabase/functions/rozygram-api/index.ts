@@ -360,6 +360,7 @@ Deno.serve(async (req: Request) => {
       }
       const size = Number(body.size_bytes);
       if (!Number.isSafeInteger(size) || size < 1 || size > MAX_MEDIA_FILE_SIZE_BYTES) return badRequest("Invalid file size");
+      const safeFileName = sanitizeMediaFileName(body.file_name) || "file";
       if (!ALLOWED_MEDIA_MIME_TYPES.has(body.mime_type)) return badRequest("Unsupported file type");
       const actualSize = Number(uploadedFile.metadata?.size ?? uploadedFile.metadata?.contentLength);
       const actualMime = String(uploadedFile.metadata?.mimetype ?? uploadedFile.metadata?.contentType ?? "").toLowerCase();
@@ -367,7 +368,7 @@ Deno.serve(async (req: Request) => {
       if (!actualMime || actualMime !== body.mime_type.toLowerCase()) return badRequest("Uploaded file type does not match metadata");
       const { data, error } = await supabase.from("message_attachments").insert({
         message_id: body.message_id, uploaded_by: user.id, storage_path: body.path,
-        file_name: body.file_name.slice(0, 255), mime_type: body.mime_type.slice(0, 120), size_bytes: size,
+        file_name: safeFileName, mime_type: body.mime_type.slice(0, 120), size_bytes: size,
         width: Number.isInteger(body.width) ? body.width : null,
         height: Number.isInteger(body.height) ? body.height : null,
         duration_ms: Number.isInteger(body.duration_ms) ? body.duration_ms : null,
