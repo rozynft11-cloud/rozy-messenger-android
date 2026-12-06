@@ -24,3 +24,11 @@ export const ALLOWED_MEDIA_MIME_TYPES = new Set<string>([
   "application/x-zip-compressed",
   "application/octet-stream",
 ]);
+
+export function sanitizeMediaFileName(value: string): string {
+  return value
+    .normalize("NFC")
+    .replace(/[^\\p{L}\\p{N}._-]/gu, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 100);
+}
