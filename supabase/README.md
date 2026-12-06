@@ -15,7 +15,7 @@ The database has profiles, conversations (direct/group/channel), members, messag
 
 ## Migration source-of-truth status
 
-The live database currently reports 58 applied migration versions. The repository currently contains source files for 34 migration versions; 26 older applied versions do not yet have matching SQL files in this repository. The migration filenames for the SQL files that are present have been aligned to their applied database versions. Until the missing historical migrations are reconstructed and committed, do not run `supabase db reset` against this project or assume a fresh empty project can be provisioned from this directory alone. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
+The live database currently reports **65 applied migration versions**. The repository contains **39 active migration source files**; 26 older applied versions still have no matching SQL files. All 39 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
 
 ## API v1
 
