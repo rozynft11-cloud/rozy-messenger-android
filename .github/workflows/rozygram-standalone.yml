@@ -1,8 +1,11 @@
 name: Rozygram Standalone APK
 
 on:
-  # Manual only until the Rozygram backend and Telegram migration are complete.
+  # Manual dispatch remains available; Firebase config changes also validate the standalone APK.
   workflow_dispatch:
+  push:
+    paths:
+      - 'TMessagesProj_AppStandalone/google-services.json'
 
 permissions:
   contents: read
