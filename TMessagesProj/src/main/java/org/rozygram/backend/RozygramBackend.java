@@ -83,6 +83,47 @@ public final class RozygramBackend {
         requestAsync("POST", "/rest/v1/messages", accessToken, body, callback);
     }
 
+    public static void uploadConversationMedia(String accessToken, String conversationId,
+                                               String userId, String fileName, String contentType,
+                                               byte[] fileBytes, Callback callback) {
+        IO.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                String safeName = fileName == null ? "upload.bin"
+                        : fileName.replaceAll("[^A-Za-z0-9._-]", "_");
+                String objectPath = encode(conversationId) + "/" + encode(userId) + "/" + safeName;
+                URL url = new URL(BASE_URL + "/storage/v1/object/rozygram-media/" + objectPath);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(30000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("apikey", PUBLISHABLE_KEY);
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+                connection.setRequestProperty("Content-Type",
+                        contentType == null ? "application/octet-stream" : contentType);
+                connection.setRequestProperty("x-upsert", "false");
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(fileBytes);
+                }
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                String response = readFully(stream);
+                if (status < 200 || status >= 300) {
+                    throw new IllegalStateException("Rozygram storage HTTP " + status + ": " + response);
+                }
+                JSONObject result = response.isEmpty() ? new JSONObject() : new JSONObject(response);
+                result.put("object_path", conversationId + "/" + userId + "/" + safeName);
+                callback.onSuccess(result);
+            } catch (Exception e) {
+                callback.onError(e);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
     public static void loadOwnProfile(String accessToken, String userId, Callback callback) {
         requestAsync("GET", "/rest/v1/profiles?select=*&id=eq." + encode(userId) + "&limit=1",
                 accessToken, null, callback);
