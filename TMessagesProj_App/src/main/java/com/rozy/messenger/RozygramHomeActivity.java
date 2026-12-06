@@ -203,6 +203,9 @@ public class RozygramHomeActivity extends Activity {
         root.addView(search, matchWrap());
         Button find = button("Найти пользователя");
         root.addView(find, matchWrap());
+        Button blockedUsers = button("Заблокированные пользователи");
+        root.addView(blockedUsers, matchWrap());
+        blockedUsers.setOnClickListener(v -> showBlockedUsers());
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -233,6 +236,23 @@ public class RozygramHomeActivity extends Activity {
                         Button row = button(name + (username.isEmpty() ? "" : "  @" + username));
                         list.addView(row, matchWrap());
                         row.setOnClickListener(view -> createDirect(peerId, name));
+                        row.setOnLongClickListener(view -> {
+                            new AlertDialog.Builder(RozygramHomeActivity.this)
+                                    .setTitle("Заблокировать пользователя?")
+                                    .setMessage("Пользователь " + name + " не сможет писать вам в личные сообщения.")
+                                    .setNegativeButton("Отмена", null)
+                                    .setPositiveButton("Заблокировать", (dialog, which) ->
+                                            SupabaseSessionManager.blockUser(RozygramHomeActivity.this,
+                                                    peerId, new SupabaseSessionManager.BlockListCallback() {
+                                                @Override public void onSuccess(JSONArray ignored) {
+                                                    toast("Пользователь заблокирован");
+                                                }
+                                                @Override public void onError(String error, int code) {
+                                                    toast(error);
+                                                }
+                                            })).show();
+                            return true;
+                        });
                     }
                 }
                 @Override public void onError(String message, int code) {
@@ -242,6 +262,82 @@ public class RozygramHomeActivity extends Activity {
             });
         });
         loadChats(list);
+    }
+
+    private void showBlockedUsers() {
+        LinearLayout items = new LinearLayout(this);
+        items.setOrientation(LinearLayout.VERTICAL);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(items);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Заблокированные пользователи")
+                .setView(scroll)
+                .setPositiveButton("Закрыть", null)
+                .create();
+        items.addView(new TextView(this) {{
+            setText("Загружаем список…");
+            setTextColor(0xFFCBD5E1);
+            setPadding(dp(12), dp(12), dp(12), dp(12));
+        }});
+        dialog.show();
+        SupabaseSessionManager.getBlockedUsers(this,
+                new SupabaseSessionManager.BlockListCallback() {
+            @Override public void onSuccess(JSONArray data) {
+                items.removeAllViews();
+                if (data.length() == 0) {
+                    TextView empty = new TextView(RozygramHomeActivity.this);
+                    empty.setText("Заблокированных пользователей нет");
+                    empty.setTextColor(0xFFCBD5E1);
+                    empty.setPadding(dp(12), dp(12), dp(12), dp(12));
+                    items.addView(empty);
+                    return;
+                }
+                for (int i = 0; i < data.length(); i++) {
+                    JSONObject entry = data.optJSONObject(i);
+                    if (entry == null) continue;
+                    String blockedId = entry.optString("blocked_id");
+                    Button row = button("Загружаем профиль…");
+                    items.addView(row, matchWrap());
+                    SupabaseMessagingClient.getMyProfile(blockedId, accessToken,
+                            new SupabaseMessagingClient.Callback() {
+                        @Override public void onSuccess(JSONArray profileData) {
+                            JSONObject profile = profileData.optJSONObject(0);
+                            String display = profile == null ? blockedId
+                                    : profile.optString("display_name", profile.optString("username", blockedId));
+                            String username = profile == null ? "" : profile.optString("username", "");
+                            row.setText(display + (username.isEmpty() ? "" : "  @" + username)
+                                    + "\\nНажмите, чтобы разблокировать");
+                        }
+                        @Override public void onError(String error, int code) {
+                            row.setText(blockedId + "\\nНажмите, чтобы разблокировать");
+                        }
+                    });
+                    row.setOnClickListener(view ->
+                            new AlertDialog.Builder(RozygramHomeActivity.this)
+                                    .setTitle("Разблокировать пользователя?")
+                                    .setNegativeButton("Отмена", null)
+                                    .setPositiveButton("Разблокировать", (d, w) ->
+                                            SupabaseSessionManager.unblockUser(RozygramHomeActivity.this,
+                                                    blockedId, new SupabaseSessionManager.BlockListCallback() {
+                                                @Override public void onSuccess(JSONArray ignored) {
+                                                    items.removeView(row);
+                                                    toast("Пользователь разблокирован");
+                                                }
+                                                @Override public void onError(String error, int code) {
+                                                    toast(error);
+                                                }
+                                            })).show());
+                }
+            }
+            @Override public void onError(String error, int code) {
+                items.removeAllViews();
+                TextView failure = new TextView(RozygramHomeActivity.this);
+                failure.setText("Не удалось загрузить список: " + error);
+                failure.setTextColor(0xFFFFB4AB);
+                failure.setPadding(dp(12), dp(12), dp(12), dp(12));
+                items.addView(failure);
+            }
+        });
     }
 
     private void showCreateGroupDialog() {
