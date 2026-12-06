@@ -180,6 +180,7 @@ public class RozygramHomeActivity extends Activity {
 
     private void showChats() {
         closeRealtime();
+        RozygramPushManager.registerCurrentToken(this, userId, accessToken);
         activeConversationId = null;
         loadOlderButton = null;
         loadedMessages = new JSONArray();
@@ -212,6 +213,7 @@ public class RozygramHomeActivity extends Activity {
         group.setOnClickListener(v -> showCreateGroupDialog());
         profile.setOnClickListener(v -> editProfile());
         signOut.setOnClickListener(v -> {
+            RozygramPushManager.unregisterCurrentToken(this, accessToken);
             SupabaseSessionManager.signOut(this, new SupabaseSessionManager.Callback() {
                 @Override public void onSuccess(JSONObject response) { showLogin(); }
                 @Override public void onError(String message, int code) { showLogin(); }
