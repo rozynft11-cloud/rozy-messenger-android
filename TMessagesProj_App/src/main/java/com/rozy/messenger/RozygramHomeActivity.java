@@ -274,11 +274,11 @@ public class RozygramHomeActivity extends Activity {
                 .setView(scroll)
                 .setPositiveButton("Закрыть", null)
                 .create();
-        items.addView(new TextView(this) {{
-            setText("Загружаем список…");
-            setTextColor(0xFFCBD5E1);
-            setPadding(dp(12), dp(12), dp(12), dp(12));
-        }});
+        TextView loading = new TextView(this);
+        loading.setText("Загружаем список…");
+        loading.setTextColor(0xFFCBD5E1);
+        loading.setPadding(dp(12), dp(12), dp(12), dp(12));
+        items.addView(loading);
         dialog.show();
         SupabaseSessionManager.getBlockedUsers(this,
                 new SupabaseSessionManager.BlockListCallback() {
