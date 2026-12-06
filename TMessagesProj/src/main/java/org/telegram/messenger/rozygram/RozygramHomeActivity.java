@@ -100,6 +100,7 @@ public class RozygramHomeActivity extends Activity {
     }
 
     private void showLogin() {
+        closeRealtime();
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
         status.setText("Вход по номеру телефона");
         EditText phone = new EditText(this);
@@ -174,6 +175,7 @@ public class RozygramHomeActivity extends Activity {
     }
 
     private void showChats() {
+        closeRealtime();
         activeConversationId = null;
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
         status.setText("Ваши чаты Rozygram");
