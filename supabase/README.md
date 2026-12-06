@@ -82,7 +82,7 @@ Profile usernames and public channel handles now have case-insensitive unique in
 
 ## Conversation and messaging write-path hardening
 
-Authenticated clients can no longer insert directly into `conversations` or `conversation_members`, or update `messages` directly. Conversation creation and membership changes are routed through validated RPCs with a 200-member cap, block checks, and serialized administrative changes. Message edits and soft deletes use sender-checked RPCs. Profile timestamp/identity columns are server-owned, conversation metadata no longer exposes the legacy `join_code`, and attachment/pin/reaction policies validate active message and conversation relationships. Soft-deleted message content, attachments, reactions, and pins are hidden from read policies.
+Authenticated clients can no longer insert directly into `conversations` or `conversation_members`, or update `messages` directly. Conversation creation and membership changes are routed through validated RPCs with a 200-member cap, block checks, and serialized administrative changes. Message edits and soft deletes use sender-checked RPCs. Profile timestamp/identity columns are server-owned, conversation metadata no longer exposes the legacy `join_code`, and attachment/pin/reaction policies validate active message and conversation relationships. A database trigger independently verifies uploaded object ownership, conversation/uploader path, stored size and MIME metadata, and the 100-attachment per-message limit, so direct REST inserts cannot bypass the API checks. Soft-deleted message content, attachments, reactions, and pins are hidden from read policies.
 
 ## Scheduled operational cleanup
 
