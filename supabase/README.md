@@ -11,7 +11,7 @@ This backend belongs to the existing Rozygram Android repository. It is not a se
 - Edge API: `https://jdspifgirznhyhcxtkdi.supabase.co/functions/v1/rozygram-api`
 - Private media bucket: `rozygram-media`
 
-The database has profiles, conversations (direct/group/channel), members, messages, device tokens, user blocks, reactions, attachment metadata and pinned messages. RLS is enabled on all application tables. Realtime publication includes conversations, memberships, messages and reactions.
+The database has profiles, conversations (direct/group/channel), members, messages, device tokens, user blocks, reactions, attachment metadata, pinned messages, channel settings and a private push-notification outbox populated by a database trigger. RLS is enabled on all application tables. Realtime publication includes conversations, memberships, messages and reactions.
 
 ## API v1
 
@@ -26,6 +26,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `POST /v1/direct` — open/create direct conversation; JSON: `{"peer_id":"<uuid>"}`.
 - `POST /v1/groups` — create group; JSON: `{"title":"...","member_ids":["<uuid>"]}`.
 - `POST /v1/channels` — create a channel with the current user as owner.
+- `GET /v1/channels/search?q=<term>` — discover public channels.
 - `POST /v1/conversations/members/add`, `POST /v1/conversations/members/remove` — admin-controlled group/channel membership.
 - `GET /v1/conversations/settings?conversation_id=<uuid>`, `PATCH /v1/conversations/settings` — read/update group/channel metadata.
 - `POST /v1/messages` — send text/media-reference message.
@@ -52,6 +53,6 @@ Media files are stored privately. Storage paths are scoped to conversation and u
 
 ## Remaining work before Telegram independence
 
-This is a live Rozygram backend foundation, not yet a complete production replacement for Telegram. The Android app still contains Telegram networking and has not been migrated to these endpoints. Still required: configure and test SMS OTP delivery provider, integrate Supabase Auth in the existing Android app, wire realtime/push delivery, migrate every Android message/media path, implement production channel administration and membership management, and test at scale. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
+This is a live Rozygram backend foundation, not yet a complete production replacement for Telegram. The Android app still contains Telegram networking and has not been migrated to these endpoints. Still required: configure and test SMS OTP delivery provider, integrate Supabase Auth in the existing Android app, implement a push worker using real FCM/APNs credentials, wire client-side realtime subscriptions, migrate every Android message/media path, implement invite links/advanced channel moderation and test at scale. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
 
 The current Supabase project is provider-hosted infrastructure in the EU region, not a physical server owned/operated by Rozygram. It removes Telegram as the messaging backend once the client is migrated, but remains dependent on Supabase as infrastructure provider.
