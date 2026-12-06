@@ -108,12 +108,8 @@ public final class SupabaseMessagingClient {
             return;
         }
 
-        String path = "/rest/v1/conversation_members"
-                + "?select=conversation_id,role,joined_at,last_read_at,"
-                + "conversation:conversations(id,kind,title,created_by,created_at,updated_at)"
-                + "&user_id=eq." + userId
-                + "&order=joined_at.desc";
-        requestArray("GET", path, null, accessToken, callback);
+        requestArray("POST", "/rest/v1/rpc/get_my_conversations",
+                new JSONObject(), accessToken, callback);
     }
 
     /**
