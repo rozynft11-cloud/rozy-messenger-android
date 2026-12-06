@@ -1,0 +1,30 @@
+name: Rozygram Backend Checks
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "supabase/functions/rozygram-api/**"
+      - "supabase/tests/**"
+      - ".github/workflows/rozygram-backend-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test upload and search validation policies
+        run: |
+          deno test --deny-net \
+            supabase/functions/rozygram-api/media-policy_test.ts \
+            supabase/functions/rozygram-api/search-policy_test.ts
