@@ -139,6 +139,16 @@ begin
       and pg_get_constraintdef(oid) like '%android%ios%'
   ) then raise exception 'FAIL: supported device platforms constraint is missing'; end if;
 
+  if not exists(
+    select 1 from pg_policies
+    where schemaname='public' and tablename='device_tokens'
+      and cmd='ALL'
+      and coalesce(qual,'') like '%auth.uid%'
+      and coalesce(qual,'') like '%user_id%'
+      and coalesce(with_check,'') like '%auth.uid%'
+      and coalesce(with_check,'') like '%user_id%'
+  ) then raise exception 'FAIL: device-token management must remain scoped to the authenticated owner'; end if;
+
   if not exists(select 1 from pg_trigger where tgname='pins_set_server_managed_fields' and not tgisinternal)
      or not exists(select 1 from pg_trigger where tgname='blocks_set_server_managed_fields' and not tgisinternal) then
     raise exception 'FAIL: pin/block creation timestamps are not server-managed';
