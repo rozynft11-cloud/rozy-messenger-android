@@ -186,7 +186,7 @@ begin
   end if;
 
   if has_function_privilege('authenticated','public.get_orphaned_rozygram_media(integer)','EXECUTE')
-     or not has_function_privilege('anon','public.get_orphaned_rozygram_media(integer)','EXECUTE')
+     or has_function_privilege('anon','public.get_orphaned_rozygram_media(integer)','EXECUTE')
      or not has_function_privilege('service_role','public.get_orphaned_rozygram_media(integer)','EXECUTE') then
     raise exception 'FAIL: orphan-media listing must be restricted to service_role';
   end if;
