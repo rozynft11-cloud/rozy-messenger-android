@@ -4,7 +4,9 @@ on:
   push:
     branches: [master]
     paths:
-      - "supabase/functions/rozygram-api/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "supabase/config.toml"
       - "supabase/tests/**"
       - ".github/workflows/rozygram-backend-checks.yml"
   workflow_dispatch:
@@ -28,3 +30,26 @@ jobs:
           deno test --deny-net \
             supabase/functions/rozygram-api/media-policy_test.ts \
             supabase/functions/rozygram-api/search-policy_test.ts
+
+  clean-database-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start clean local Supabase stack
+        run: supabase start
+      - name: Replay all migrations into a fresh local database
+        run: supabase db reset --local
+      - name: Run Rozygram database security invariants
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql "$(supabase db url --local)" -v ON_ERROR_STOP=1 -f supabase/tests/rozygram_security_invariants.sql
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
