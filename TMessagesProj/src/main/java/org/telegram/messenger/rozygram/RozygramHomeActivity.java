@@ -24,6 +24,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.UUID;
+import java.util.ArrayList;
 
 /**
  * First-party Rozygram entry screen. Uses Supabase Auth and Rozygram's own
@@ -182,9 +183,11 @@ public class RozygramHomeActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         Button refresh = button("Обновить");
+        Button group = button("Группа");
         Button profile = button("Профиль");
         Button signOut = button("Выйти");
         actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(46), 1));
+        actions.addView(group, new LinearLayout.LayoutParams(0, dp(46), 1));
         actions.addView(profile, new LinearLayout.LayoutParams(0, dp(46), 1));
         actions.addView(signOut, new LinearLayout.LayoutParams(0, dp(46), 1));
         root.addView(actions, matchWrap());
@@ -201,6 +204,7 @@ public class RozygramHomeActivity extends Activity {
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         refresh.setOnClickListener(v -> loadChats(list));
+        group.setOnClickListener(v -> showCreateGroupDialog());
         profile.setOnClickListener(v -> editProfile());
         signOut.setOnClickListener(v -> {
             SupabaseSessionManager.signOut(this, new SupabaseSessionManager.Callback() {
@@ -233,6 +237,76 @@ public class RozygramHomeActivity extends Activity {
             });
         });
         loadChats(list);
+    }
+
+    private void showCreateGroupDialog() {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18), dp(8), dp(18), 0);
+        EditText title = new EditText(this);
+        title.setSingleLine(true);
+        title.setHint("Название группы");
+        EditText members = new EditText(this);
+        members.setHint("username участников через запятую");
+        form.addView(title, matchWrap());
+        form.addView(members, matchWrap());
+        new AlertDialog.Builder(this)
+                .setTitle("Новая группа")
+                .setMessage("Участники должны иметь аккаунт Rozygram. Свой username можно посмотреть в профиле.")
+                .setView(form)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Создать", (dialog, which) -> {
+                    String groupTitle = title.getText().toString().trim();
+                    String rawMembers = members.getText().toString().trim();
+                    if (groupTitle.isEmpty() || rawMembers.isEmpty()) {
+                        toast("Укажите название и хотя бы одного участника");
+                        return;
+                    }
+                    String[] names = rawMembers.split(",");
+                    ArrayList<String> ids = new ArrayList<>();
+                    ids.add(userId);
+                    resolveGroupMembers(names, 0, ids, groupTitle);
+                }).show();
+    }
+
+    private void resolveGroupMembers(String[] names, int index, ArrayList<String> ids, String groupTitle) {
+        if (index >= names.length) {
+            if (ids.size() < 2) { toast("Добавьте хотя бы одного другого пользователя"); return; }
+            if (ids.size() > 100) { toast("В группе может быть не более 100 участников"); return; }
+            String[] memberIds = ids.toArray(new String[0]);
+            status.setText("Создаём группу…");
+            SupabaseMessagingClient.createConversation("group", groupTitle, memberIds, accessToken,
+                    new SupabaseMessagingClient.IdCallback() {
+                @Override public void onSuccess(String id) { openConversation(id, groupTitle); }
+                @Override public void onError(String message, int code) { toast(message); }
+            });
+            return;
+        }
+        String username = names[index].trim().replaceFirst("^@", "");
+        if (username.isEmpty()) {
+            resolveGroupMembers(names, index + 1, ids, groupTitle);
+            return;
+        }
+        SupabaseMessagingClient.searchUsers(username, accessToken,
+                new SupabaseMessagingClient.Callback() {
+            @Override public void onSuccess(JSONArray results) {
+                String foundId = null;
+                for (int i = 0; i < results.length(); i++) {
+                    JSONObject profile = results.optJSONObject(i);
+                    if (profile != null && username.equalsIgnoreCase(profile.optString("username"))) {
+                        foundId = profile.optString("id");
+                        break;
+                    }
+                }
+                if (foundId == null) {
+                    toast("Не найден пользователь @" + username);
+                    return;
+                }
+                if (!ids.contains(foundId)) ids.add(foundId);
+                resolveGroupMembers(names, index + 1, ids, groupTitle);
+            }
+            @Override public void onError(String message, int code) { toast(message); }
+        });
     }
 
     private void editProfile() {
