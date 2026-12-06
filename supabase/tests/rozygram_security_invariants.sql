@@ -72,6 +72,11 @@ begin
       and pg_get_constraintdef(oid) like '%android%ios%'
   ) then raise exception 'FAIL: supported device platforms constraint is missing'; end if;
 
+  if not exists(select 1 from pg_trigger where tgname='pins_set_server_managed_fields' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='blocks_set_server_managed_fields' and not tgisinternal) then
+    raise exception 'FAIL: pin/block creation timestamps are not server-managed';
+  end if;
+
   if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='messages_active_media_path_idx') then
