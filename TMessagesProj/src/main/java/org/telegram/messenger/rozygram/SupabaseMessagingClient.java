@@ -52,6 +52,24 @@ public final class SupabaseMessagingClient {
         void onError(String message, int statusCode);
     }
 
+    /** Searches public Rozygram profiles by username or display name. */
+    public static void searchUsers(String query, String accessToken, Callback callback) {
+        if (query == null || query.trim().length() < 2 || !isValidToken(accessToken)) {
+            deliverError(callback, "Enter at least 2 characters and sign in", 0);
+            return;
+        }
+        String term;
+        try {
+            term = java.net.URLEncoder.encode(query.trim(), "UTF-8");
+        } catch (Exception e) {
+            deliverError(callback, "Could not prepare search", 0);
+            return;
+        }
+        String path = "/rest/v1/profiles?select=id,username,display_name,avatar_url"
+                + "&or=(username.ilike.*" + term + "*,display_name.ilike.*" + term + "*)&limit=20";
+        requestArray("GET", path, null, accessToken, callback);
+    }
+
     /**
      * Returns the signed-in user's memberships with their related conversations.
      */
@@ -230,14 +248,13 @@ public final class SupabaseMessagingClient {
         }
         JSONObject payload = new JSONObject();
         try {
-            payload.put("body", safeBody);
-            payload.put("edited_at", utcNow());
+            payload.put("p_message_id", messageId);
+            payload.put("p_body", safeBody);
         } catch (JSONException e) {
             deliverError(callback, "Could not prepare message update", 0);
             return;
         }
-        requestArray("PATCH", "/rest/v1/messages?id=eq." + messageId
-                + "&select=id,body,edited_at", payload, accessToken, callback);
+        requestArray("POST", "/rest/v1/rpc/edit_own_message", payload, accessToken, callback);
     }
 
     /**
@@ -250,13 +267,12 @@ public final class SupabaseMessagingClient {
         }
         JSONObject payload = new JSONObject();
         try {
-            payload.put("deleted_at", utcNow());
+            payload.put("p_message_id", messageId);
         } catch (JSONException e) {
             deliverError(callback, "Could not prepare message deletion", 0);
             return;
         }
-        requestArray("PATCH", "/rest/v1/messages?id=eq." + messageId
-                + "&select=id,deleted_at", payload, accessToken, callback);
+        requestArray("POST", "/rest/v1/rpc/soft_delete_own_message", payload, accessToken, callback);
     }
 
     /**
@@ -270,14 +286,12 @@ public final class SupabaseMessagingClient {
         }
         JSONObject payload = new JSONObject();
         try {
-            payload.put("last_read_at", utcNow());
+            payload.put("p_conversation_id", conversationId);
         } catch (JSONException e) {
             deliverError(callback, "Could not prepare read position", 0);
             return;
         }
-        requestArray("PATCH", "/rest/v1/conversation_members?conversation_id=eq."
-                + conversationId + "&user_id=eq." + userId
-                + "&select=conversation_id,last_read_at", payload, accessToken, callback);
+        requestArray("POST", "/rest/v1/rpc/mark_conversation_read", payload, accessToken, callback);
     }
 
     private static String utcNow() {
