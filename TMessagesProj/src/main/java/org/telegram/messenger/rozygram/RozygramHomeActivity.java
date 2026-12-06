@@ -8,6 +8,8 @@ import android.net.Uri;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
+import android.graphics.BitmapFactory;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -385,6 +387,7 @@ public class RozygramHomeActivity extends Activity {
                     String sender = message.optString("sender_id");
                     String body = message.optString("body");
                     String type = message.optString("message_type", "text");
+                    String mediaPath = message.optString("media_path", "");
                     if (body.isEmpty() && !"text".equals(type)) body = "Вложение: " + type;
                     TextView bubble = new TextView(RozygramHomeActivity.this);
                     bubble.setText((sender.equals(userId) ? "Вы: " : "") + body);
@@ -395,6 +398,25 @@ public class RozygramHomeActivity extends Activity {
                     LinearLayout.LayoutParams lp = matchWrap();
                     lp.setMargins(0, dp(3), 0, dp(3));
                     messages.addView(bubble, lp);
+                    if ("image".equals(type) && !mediaPath.isEmpty()) {
+                        ImageView preview = new ImageView(RozygramHomeActivity.this);
+                        preview.setAdjustViewBounds(true);
+                        preview.setMaxHeight(dp(260));
+                        preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                        preview.setBackgroundColor(0xFF1E293B);
+                        LinearLayout.LayoutParams imageLp = new LinearLayout.LayoutParams(-1, dp(180));
+                        imageLp.setMargins(0, 0, 0, dp(8));
+                        messages.addView(preview, imageLp);
+                        SupabaseStorageClient.downloadFile(mediaPath, accessToken,
+                                new SupabaseStorageClient.DownloadCallback() {
+                            @Override public void onSuccess(byte[] bytes, String contentType) {
+                                preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
+                            }
+                            @Override public void onError(String error, int code) {
+                                preview.setContentDescription("Не удалось загрузить изображение");
+                            }
+                        });
+                    }
                 }
                 SupabaseMessagingClient.markConversationRead(id, userId, accessToken,
                         new SupabaseMessagingClient.Callback() {
