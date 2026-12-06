@@ -544,7 +544,8 @@ public final class RozygramChatsFragment extends BaseFragment {
                                         }
                                         @Override
                                         public void onError(String message, int statusCode) {
-                                            status.setText("Файл загружен, но сообщение не отправлено: " + message);
+                                            SupabaseStorageClient.deleteFile(storagePath, accessToken, null);
+                                            status.setText("Файл не отправлен: " + message);
                                         }
                                     });
                         }
