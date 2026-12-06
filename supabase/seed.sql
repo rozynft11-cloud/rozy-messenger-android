@@ -1,0 +1,2 @@
+-- Rozygram deliberately ships without production seed data.
+-- Keep accounts, messages, devices, and media out of version control.
