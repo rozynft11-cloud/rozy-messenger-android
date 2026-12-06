@@ -303,6 +303,17 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ settings: data });
     }
+
+    if (path === "/v1/channels/search" && req.method === "GET") {
+      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^a-zA-Z0-9_ ]/g, "").slice(0, 32);
+      if (term.length < 2) return badRequest("Search query must contain at least 2 characters");
+      const { data, error } = await supabase.from("conversation_settings")
+        .select("conversation_id,description,public_username,conversations!inner(id,title,kind)")
+        .eq("is_public", true)
+        .or("public_username.ilike.%"+term+"%,description.ilike.%"+term+"%");
+      if (error) return json({ error: error.message }, 400);
+      return json({ channels: data ?? [] });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
