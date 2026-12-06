@@ -1,6 +1,7 @@
 package org.rozygram.backend;
 
 import org.json.JSONArray;
+import org.telegram.messenger.ApplicationLoader;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -54,7 +55,66 @@ public final class RozygramBackend {
             callback.onError(e);
             return;
         }
-        requestAsync("POST", "/auth/v1/verify", null, body, callback);
+        requestAsync("POST", "/auth/v1/verify", null, body, new Callback() {
+            @Override
+            public void onSuccess(JSONObject result) {
+                try {
+                    JSONObject session = result.optJSONObject("data");
+                    if (session != null) {
+                        JSONObject user = session.optJSONObject("user");
+                        RozygramSessionStore.save(ApplicationLoader.applicationContext,
+                                session.optString("access_token", ""),
+                                session.optString("refresh_token", ""),
+                                user == null ? "" : user.optString("id", ""));
+                    }
+                    callback.onSuccess(result);
+                } catch (Exception e) {
+                    callback.onError(e);
+                }
+            }
+
+            @Override
+            public void onError(Exception error) {
+                callback.onError(error);
+            }
+        });
+    }
+
+    public static JSONObject loadSavedSession() throws Exception {
+        return RozygramSessionStore.load(ApplicationLoader.applicationContext);
+    }
+
+    public static void refreshSession(String refreshToken, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("refresh_token", refreshToken);
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/auth/v1/token?grant_type=refresh_token", null, body, new Callback() {
+            @Override
+            public void onSuccess(JSONObject result) {
+                try {
+                    JSONObject session = result.optJSONObject("data");
+                    if (session != null) {
+                        JSONObject user = session.optJSONObject("user");
+                        RozygramSessionStore.save(ApplicationLoader.applicationContext,
+                                session.optString("access_token", ""),
+                                session.optString("refresh_token", ""),
+                                user == null ? "" : user.optString("id", ""));
+                    }
+                    callback.onSuccess(result);
+                } catch (Exception e) {
+                    callback.onError(e);
+                }
+            }
+
+            @Override
+            public void onError(Exception error) {
+                callback.onError(error);
+            }
+        });
     }
 
     public static void loadConversations(String accessToken, Callback callback) {
