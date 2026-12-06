@@ -86,6 +86,7 @@ Deno.serve(async (req: Request) => {
       if (typeof body.title !== "string" || !body.title.trim()) return badRequest("title is required");
       if (!Array.isArray(body.member_ids)) return badRequest("member_ids must be an array");
       if (body.member_ids.length > 200) return badRequest("A group can contain at most 200 invited members");
+      if (new Set(body.member_ids.filter((id: string) => id !== user.id)).size > 199) return badRequest("A group can contain at most 200 total members");
       if (body.member_ids.some((id: unknown) => typeof id !== "string")) return badRequest("member_ids must contain user ID strings");
       const { data, error } = await supabase.rpc("create_group_conversation", {
         group_title: body.title.trim().slice(0, 100), member_ids: body.member_ids,
