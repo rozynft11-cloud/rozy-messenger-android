@@ -11,6 +11,8 @@ on conflict (id) do update set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+drop policy if exists "Rozygram members can upload their own conversation media" on storage.objects;
+
 create policy "Rozygram members can upload their own conversation media"
 on storage.objects for insert to authenticated
 with check (
@@ -23,6 +25,8 @@ with check (
   )
 );
 
+drop policy if exists "Rozygram conversation members can read media" on storage.objects;
+
 create policy "Rozygram conversation members can read media"
 on storage.objects for select to authenticated
 using (
@@ -33,6 +37,8 @@ using (
       and cm.user_id = (select auth.uid())
   )
 );
+
+drop policy if exists "Rozygram users can delete their own uploaded media" on storage.objects;
 
 create policy "Rozygram users can delete their own uploaded media"
 on storage.objects for delete to authenticated
