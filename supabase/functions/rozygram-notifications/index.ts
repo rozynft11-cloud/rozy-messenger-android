@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { readBatchSize } from "./request-batch.ts";
+import { parseFirebaseServiceAccount, type FirebaseServiceAccount } from "./firebase-config.ts";
 
 type Device = { device_id: string; token: string; platform: string };
 type NotificationJob = {
@@ -11,13 +12,6 @@ type NotificationJob = {
   message_type: string;
   devices: Device[] | string;
 };
-type FirebaseServiceAccount = {
-  project_id: string;
-  client_email: string;
-  private_key: string;
-  token_uri?: string;
-};
-
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://rozygram.app",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-rozygram-worker-token",
@@ -48,7 +42,7 @@ async function getFcmAccessToken(account: FirebaseServiceAccount): Promise<strin
   const now = Math.floor(Date.now() / 1000);
   if (cachedFcmToken && cachedFcmTokenExpiresAt > now + 90) return cachedFcmToken;
 
-  const tokenUri = account.token_uri || "https://oauth2.googleapis.com/token";
+  const tokenUri = "https://oauth2.googleapis.com/token";
   const privateKeyPem = account.private_key.replace(/\\n/g, "\n").trim();
   const match = privateKeyPem.match(/-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/);
   if (!match) throw new Error("Firebase service account private key is invalid");
@@ -167,14 +161,9 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true, waiting_for_provider_configuration: true, claimed: 0 });
   }
 
-  let account: FirebaseServiceAccount;
-  try {
-    account = JSON.parse(firebaseJson) as FirebaseServiceAccount;
-    if (!account.project_id || !account.client_email || !account.private_key) {
-      return json({ error: "Firebase service account configuration is incomplete" }, 503);
-    }
-  } catch {
-    return json({ error: "Firebase service account JSON is invalid" }, 503);
+  const account = parseFirebaseServiceAccount(firebaseJson);
+  if (!account) {
+    return json({ error: "Firebase service account configuration is invalid or incomplete" }, 503);
   }
 
   const batchSize = await readBatchSize(req, 25, 1, 100);
