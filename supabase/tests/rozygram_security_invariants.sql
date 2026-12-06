@@ -58,6 +58,20 @@ begin
     raise exception 'FAIL: secure storage upload trigger is missing';
   end if;
 
+  if not exists(
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='private' and p.proname='enforce_rozygram_storage_upload'
+      and p.prosecdef and coalesce(p.proconfig @> array['search_path=""'],false)
+      and position('if new.bucket_id<>' in pg_get_functiondef(p.oid))>0
+  ) then raise exception 'FAIL: storage guard is not a fixed-search-path private trigger function'; end if;
+
+  if not exists(
+    select 1 from pg_constraint
+    where conrelid='public.device_tokens'::regclass
+      and conname='device_tokens_platform_check'
+      and pg_get_constraintdef(oid) like '%android%ios%'
+  ) then raise exception 'FAIL: supported device platforms constraint is missing'; end if;
+
   if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='messages_active_media_path_idx') then
