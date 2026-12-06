@@ -1,0 +1,280 @@
+package org.telegram.ui;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.telegram.messenger.rozygram.SupabaseMessagingClient;
+import org.telegram.messenger.rozygram.SupabaseSessionManager;
+import org.telegram.messenger.rozygram.SupabaseSessionStore;
+import org.telegram.ui.ActionBar.BaseFragment;
+
+public final class RozygramChatsFragment extends BaseFragment {
+
+    private Context context;
+    private LinearLayout root;
+    private LinearLayout content;
+    private TextView status;
+    private JSONObject session;
+    private String userId;
+    private String accessToken;
+    private String activeConversationId;
+
+    @Override
+    protected View createView(Context context) {
+        this.context = context;
+        root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(246, 247, 250));
+        root.setPadding(dp(16), dp(12), dp(16), dp(12));
+
+        TextView heading = new TextView(context);
+        heading.setText("rozygram");
+        heading.setTextColor(Color.rgb(25, 30, 45));
+        heading.setTextSize(27);
+        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        root.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+
+        status = new TextView(context);
+        status.setText("Подключаем Rozygram…");
+        status.setTextColor(Color.rgb(100, 110, 125));
+        status.setTextSize(14);
+        status.setPadding(0, dp(6), 0, dp(10));
+        root.addView(status, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button refresh = new Button(context);
+        refresh.setText("Обновить");
+        refresh.setOnClickListener(v -> loadConversations());
+        actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button create = new Button(context);
+        create.setText("Новый чат");
+        create.setOnClickListener(v -> showCreateConversation());
+        actions.addView(create, new LinearLayout.LayoutParams(0, dp(48), 1));
+        root.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView scroll = new ScrollView(context);
+        content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(0, dp(8), 0, dp(24));
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        restoreSession();
+        return root;
+    }
+
+    private int dp(float value) {
+        return (int) (value * context.getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void restoreSession() {
+        status.setText("Проверяем защищённую сессию…");
+        SupabaseSessionManager.restoreSession(context, new SupabaseSessionManager.Callback() {
+            @Override
+            public void onSuccess(JSONObject response) {
+                session = response;
+                JSONObject user = response.optJSONObject("user");
+                userId = user == null ? "" : user.optString("id");
+                accessToken = response.optString("access_token");
+                if (userId.isEmpty() || accessToken.isEmpty()) {
+                    status.setText("Не удалось прочитать аккаунт Rozygram");
+                    return;
+                }
+                loadConversations();
+            }
+
+            @Override
+            public void onError(String message, int statusCode) {
+                status.setText("Сессия не найдена или истекла: " + message);
+                content.removeAllViews();
+                addMessage("Войдите в Rozygram по номеру телефона, чтобы открыть свои чаты.");
+            }
+        });
+    }
+
+    private void loadConversations() {
+        if (userId == null || accessToken == null) {
+            restoreSession();
+            return;
+        }
+        status.setText("Загружаем чаты…");
+        SupabaseMessagingClient.getMyConversations(userId, accessToken,
+                new SupabaseMessagingClient.Callback() {
+                    @Override
+                    public void onSuccess(JSONArray data) {
+                        content.removeAllViews();
+                        status.setText("Ваши чаты: " + data.length());
+                        if (data.length() == 0) {
+                            addMessage("Пока чатов нет. Нажмите «Новый чат», чтобы начать.");
+                            return;
+                        }
+                        for (int i = 0; i < data.length(); i++) {
+                            JSONObject membership = data.optJSONObject(i);
+                            JSONObject conversation = membership == null ? null
+                                    : membership.optJSONObject("conversation");
+                            if (conversation == null) {
+                                continue;
+                            }
+                            final String id = conversation.optString("id");
+                            String title = conversation.optString("title");
+                            if (title.isEmpty()) {
+                                title = "Личный чат";
+                            }
+                            addConversation(title, conversation.optString("kind"), id);
+                        }
+                    }
+
+                    @Override
+                    public void onError(String message, int statusCode) {
+                        status.setText("Ошибка загрузки чатов");
+                        addMessage(message);
+                    }
+                });
+    }
+
+    private void addConversation(String title, String kind, String id) {
+        TextView item = new TextView(context);
+        item.setText(title + "\\n" + kind + "  ·  " + id);
+        item.setTextColor(Color.rgb(35, 42, 58));
+        item.setTextSize(16);
+        item.setPadding(dp(16), dp(14), dp(16), dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.WHITE);
+        bg.setCornerRadius(dp(14));
+        item.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = dp(8);
+        content.addView(item, lp);
+        item.setOnClickListener(v -> openConversation(id, title));
+    }
+
+    private void addMessage(String text) {
+        TextView item = new TextView(context);
+        item.setText(text);
+        item.setTextColor(Color.rgb(85, 95, 110));
+        item.setTextSize(15);
+        item.setPadding(dp(12), dp(14), dp(12), dp(14));
+        content.addView(item, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void showCreateConversation() {
+        if (userId == null || userId.isEmpty()) {
+            addMessage("Сначала войдите в аккаунт Rozygram.");
+            return;
+        }
+        EditText peerField = new EditText(context);
+        peerField.setHint("UUID пользователя, которого хотите добавить");
+        peerField.setSingleLine(true);
+        new AlertDialog.Builder(context)
+                .setTitle("Новый личный чат")
+                .setMessage("Введите ID другого пользователя Rozygram")
+                .setView(peerField)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Создать", (dialog, which) -> {
+                    String peerId = peerField.getText().toString().trim();
+                    SupabaseMessagingClient.createConversation("direct", "",
+                            new String[]{userId, peerId}, accessToken,
+                            new SupabaseMessagingClient.IdCallback() {
+                                @Override
+                                public void onSuccess(String conversationId) {
+                                    loadConversations();
+                                    openConversation(conversationId, "Новый чат");
+                                }
+
+                                @Override
+                                public void onError(String message, int statusCode) {
+                                    status.setText("Не удалось создать чат: " + message);
+                                }
+                            });
+                }).show();
+    }
+
+    private void openConversation(String conversationId, String title) {
+        activeConversationId = conversationId;
+        content.removeAllViews();
+        status.setText(title);
+        Button back = new Button(context);
+        back.setText("← Все чаты");
+        back.setOnClickListener(v -> loadConversations());
+        content.addView(back, new LinearLayout.LayoutParams(-1, -2));
+        TextView messages = new TextView(context);
+        messages.setText("Загружаем сообщения…");
+        messages.setTextColor(Color.rgb(45, 55, 70));
+        messages.setTextSize(15);
+        messages.setPadding(0, dp(10), 0, dp(10));
+        content.addView(messages, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout composer = new LinearLayout(context);
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        EditText input = new EditText(context);
+        input.setHint("Сообщение");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        composer.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        Button send = new Button(context);
+        send.setText("Отправить");
+        composer.addView(send, new LinearLayout.LayoutParams(-2, dp(52)));
+        content.addView(composer, new LinearLayout.LayoutParams(-1, -2));
+
+        send.setOnClickListener(v -> {
+            String body = input.getText().toString().trim();
+            if (body.isEmpty()) return;
+            send.setEnabled(false);
+            SupabaseMessagingClient.sendTextMessage(conversationId, userId, body,
+                    accessToken, new SupabaseMessagingClient.Callback() {
+                        @Override
+                        public void onSuccess(JSONArray result) {
+                            input.setText("");
+                            send.setEnabled(true);
+                            refreshMessages(conversationId, messages);
+                        }
+
+                        @Override
+                        public void onError(String message, int statusCode) {
+                            send.setEnabled(true);
+                            status.setText("Не удалось отправить: " + message);
+                        }
+                    });
+        });
+        refreshMessages(conversationId, messages);
+    }
+
+    private void refreshMessages(String conversationId, TextView target) {
+        SupabaseMessagingClient.getMessages(conversationId, accessToken, 80,
+                new SupabaseMessagingClient.Callback() {
+                    @Override
+                    public void onSuccess(JSONArray data) {
+                        if (!conversationId.equals(activeConversationId)) return;
+                        StringBuilder text = new StringBuilder();
+                        for (int i = data.length() - 1; i >= 0; i--) {
+                            JSONObject item = data.optJSONObject(i);
+                            if (item == null) continue;
+                            String sender = item.optString("sender_id");
+                            text.append(sender.equals(userId) ? "Вы: " : "Пользователь: ")
+                                    .append(item.optString("body")).append("\\n\\n");
+                        }
+                        target.setText(text.length() == 0 ? "Сообщений пока нет" : text.toString());
+                        SupabaseMessagingClient.markConversationRead(
+                                conversationId, userId, accessToken, null);
+                    }
+
+                    @Override
+                    public void onError(String message, int statusCode) {
+                        target.setText("Не удалось загрузить сообщения: " + message);
+                    }
+                });
+    }
+}
