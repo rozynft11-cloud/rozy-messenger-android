@@ -25,6 +25,9 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `GET /v1/inbox` — current user's conversations.
 - `POST /v1/direct` — open/create direct conversation; JSON: `{"peer_id":"<uuid>"}`.
 - `POST /v1/groups` — create group; JSON: `{"title":"...","member_ids":["<uuid>"]}`.
+- `POST /v1/channels` — create a channel with the current user as owner.
+- `POST /v1/conversations/members/add`, `POST /v1/conversations/members/remove` — admin-controlled group/channel membership.
+- `GET /v1/conversations/settings?conversation_id=<uuid>`, `PATCH /v1/conversations/settings` — read/update group/channel metadata.
 - `POST /v1/messages` — send text/media-reference message.
 - `GET /v1/conversations/<uuid>/messages` — fetch conversation history.
 - `POST /v1/messages/edit`, `POST /v1/messages/delete` — edit/soft-delete own message.
