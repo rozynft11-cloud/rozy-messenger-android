@@ -36,12 +36,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build original Telegram-based Rozygram APK
-        run: ./gradlew :TMessagesProj_App:assembleAfatStandalone --no-daemon --stacktrace --info --console=plain --max-workers=2
+        run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon --stacktrace --info --console=plain --max-workers=2
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: rozygram-original-project-apk
-          path: TMessagesProj_App/build/outputs/apk/afat/standalone/*.apk
+          path: TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone/*.apk
           if-no-files-found: error
           retention-days: 14
