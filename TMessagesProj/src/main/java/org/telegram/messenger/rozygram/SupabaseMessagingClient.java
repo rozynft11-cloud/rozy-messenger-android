@@ -151,6 +151,41 @@ public final class SupabaseMessagingClient {
                 });
     }
 
+    /** Creates or reuses a direct chat after checking block relationships server-side. */
+    public static void createDirectConversation(String peerUserId, String accessToken,
+                                                IdCallback callback) {
+        if (!isUuid(peerUserId) || !isValidToken(accessToken)) {
+            deliverIdError(callback, "A valid user and Rozygram session are required", 0);
+            return;
+        }
+        JSONObject body = new JSONObject();
+        try {
+            body.put("peer_id", peerUserId);
+        } catch (JSONException e) {
+            deliverIdError(callback, "Could not prepare direct conversation", 0);
+            return;
+        }
+        request("POST", "/rest/v1/rpc/create_direct_conversation", body, accessToken,
+                new ResponseCallback() {
+                    @Override public void onSuccess(String response) {
+                        try {
+                            Object value = new JSONTokener(response).nextValue();
+                            String id = value instanceof String ? (String) value : String.valueOf(value);
+                            if (!isUuid(id)) {
+                                deliverIdError(callback, "The server returned an invalid conversation ID", 0);
+                                return;
+                            }
+                            if (callback != null) callback.onSuccess(id);
+                        } catch (Exception e) {
+                            deliverIdError(callback, "Could not read the conversation ID", 0);
+                        }
+                    }
+                    @Override public void onError(String message, int statusCode) {
+                        deliverIdError(callback, message, statusCode);
+                    }
+                });
+    }
+
     /**
      * Loads the newest messages visible to the current user in a conversation.
      */
