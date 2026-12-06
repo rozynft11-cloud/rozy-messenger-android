@@ -22,16 +22,16 @@ Deno.serve(async (req: Request) => {
   const path = rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
   if (path === "/health" && req.method === "GET") {
     const healthUrl = Deno.env.get("SUPABASE_URL") || "";
-    const healthServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    if (!healthUrl || !healthServiceKey) {
+    const healthAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+    if (!healthUrl || !healthAnonKey) {
       return json({ service: "Rozygram API", status: "degraded", database: "unknown", api_version: "v1" }, 503);
     }
     try {
-      const healthClient = createClient(healthUrl, healthServiceKey, {
+      const healthClient = createClient(healthUrl, healthAnonKey, {
         auth: { persistSession: false, autoRefreshToken: false },
       });
-      const { error: databaseError } = await healthClient.from("profiles").select("id").limit(1);
-      if (databaseError) {
+      const { data: databaseCheck, error: databaseError } = await healthClient.rpc("rozygram_healthcheck");
+      if (databaseError || !databaseCheck) {
         return json({ service: "Rozygram API", status: "degraded", database: "unavailable", api_version: "v1" }, 503);
       }
       return json({
