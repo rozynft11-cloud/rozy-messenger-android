@@ -3418,8 +3418,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                                                 nextPressed = false;
                                                                 needHideProgress(false);
                                                                 if (getParentActivity() != null) {
-                                                                    needShowAlert("Rozygram",
-                                                                            "Номер подтверждён. Сессия сохранена, профиль Rozygram создан. Подключение экранов чатов ещё продолжается.");
+                                                                    presentFragment(new RozygramChatsFragment(), true);
                                                                 }
                                                             }
 
