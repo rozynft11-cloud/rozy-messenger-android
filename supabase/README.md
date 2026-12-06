@@ -23,7 +23,7 @@ The Edge Function gateway allows the health route to be called without a JWT. Ev
 
 Send `Authorization: Bearer <access_token>` to application routes.
 
-- `GET /health` — public service health.
+- `GET /health` — public health check that verifies a live database query and reports whether the Firebase push provider secret is configured (never returns secret values).
 - `GET /v1/me`, `PATCH /v1/me` — read/update profile.
 - `GET /v1/search?q=<term>` — find users by username/display name.
 - `GET /v1/inbox` — current user's conversations.
