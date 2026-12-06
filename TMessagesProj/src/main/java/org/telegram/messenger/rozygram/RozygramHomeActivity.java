@@ -3,6 +3,8 @@ package org.telegram.messenger.rozygram;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -16,11 +18,17 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.UUID;
+
 /**
  * First-party Rozygram entry screen. Uses Supabase Auth and Rozygram's own
  * conversations/messages tables; it does not open Telegram's login or dialogs.
  */
 public class RozygramHomeActivity extends Activity {
+    private static final int PICK_ATTACHMENT = 701;
     private LinearLayout root;
     private TextView status;
     private JSONObject session;
@@ -28,6 +36,7 @@ public class RozygramHomeActivity extends Activity {
     private String accessToken;
     private String activeConversationId;
     private String activeConversationTitle;
+    private EditText activeMessageInput;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -331,11 +340,20 @@ public class RozygramHomeActivity extends Activity {
         input.setSingleLine(true);
         input.setHint("Сообщение…");
         styleInput(input);
+        activeMessageInput = input;
+        Button attach = button("📎");
         Button send = button("➤");
         composer.addView(input, new LinearLayout.LayoutParams(0, dp(52), 1));
-        composer.addView(send, new LinearLayout.LayoutParams(dp(64), dp(52)));
+        composer.addView(attach, new LinearLayout.LayoutParams(dp(54), dp(52)));
+        composer.addView(send, new LinearLayout.LayoutParams(dp(58), dp(52)));
         root.addView(composer, matchWrap());
         loadMessages(id, messages);
+        attach.setOnClickListener(v -> {
+            Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            picker.addCategory(Intent.CATEGORY_OPENABLE);
+            picker.setType("*/*");
+            startActivityForResult(picker, PICK_ATTACHMENT);
+        });
         send.setOnClickListener(v -> {
             String text = input.getText().toString().trim();
             if (text.isEmpty()) return;
@@ -366,6 +384,8 @@ public class RozygramHomeActivity extends Activity {
                     if (message == null) continue;
                     String sender = message.optString("sender_id");
                     String body = message.optString("body");
+                    String type = message.optString("message_type", "text");
+                    if (body.isEmpty() && !"text".equals(type)) body = "Вложение: " + type;
                     TextView bubble = new TextView(RozygramHomeActivity.this);
                     bubble.setText((sender.equals(userId) ? "Вы: " : "") + body);
                     bubble.setTextColor(0xFFFFFFFF);
@@ -383,6 +403,60 @@ public class RozygramHomeActivity extends Activity {
                 });
             }
             @Override public void onError(String message, int code) { toast(message); }
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_ATTACHMENT || resultCode != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        uploadSelectedFile(data.getData());
+    }
+
+    private void uploadSelectedFile(Uri uri) {
+        if (activeConversationId == null || userId == null || accessToken == null) {
+            toast("Сначала откройте чат");
+            return;
+        }
+        String mime = getContentResolver().getType(uri);
+        if (mime == null) mime = "application/pdf";
+        String messageType = mime.startsWith("image/") ? "image"
+                : mime.startsWith("video/") ? "video" : "file";
+        File temp = new File(getCacheDir(), "rozy_upload_" + UUID.randomUUID());
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             FileOutputStream output = new FileOutputStream(temp)) {
+            if (input == null) throw new IllegalStateException("Не удалось открыть файл");
+            byte[] buffer = new byte[16384];
+            int count;
+            while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+        } catch (Exception e) {
+            toast(e.getMessage());
+            return;
+        }
+        status.setText("Загружаем вложение…");
+        final String contentType = mime;
+        SupabaseStorageClient.uploadFile(activeConversationId, userId, temp, contentType, accessToken,
+                new SupabaseStorageClient.UploadCallback() {
+            @Override public void onSuccess(String storagePath) {
+                temp.delete();
+                String caption = activeMessageInput == null ? "" : activeMessageInput.getText().toString().trim();
+                SupabaseMessagingClient.sendMediaMessage(activeConversationId, userId, storagePath,
+                        messageType, caption, accessToken, new SupabaseMessagingClient.Callback() {
+                    @Override public void onSuccess(JSONArray data) {
+                        status.setText(activeConversationTitle);
+                        if (activeMessageInput != null) activeMessageInput.setText("");
+                        openConversation(activeConversationId, activeConversationTitle);
+                    }
+                    @Override public void onError(String message, int code) { toast(message); }
+                });
+            }
+            @Override public void onError(String message, int code) {
+                temp.delete();
+                status.setText(activeConversationTitle);
+                toast(message);
+            }
         });
     }
 
