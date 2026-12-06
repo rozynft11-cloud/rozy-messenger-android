@@ -52,6 +52,35 @@ public final class SupabaseMessagingClient {
         void onError(String message, int statusCode);
     }
 
+    /** Loads the signed-in user's public profile. */
+    public static void getMyProfile(String userId, String accessToken, Callback callback) {
+        if (!isUuid(userId) || !isValidToken(accessToken)) {
+            deliverError(callback, "A valid Rozygram session is required", 0);
+            return;
+        }
+        requestArray("GET", "/rest/v1/profiles?select=id,username,display_name,bio,avatar_url"
+                + "&id=eq." + userId + "&limit=1", null, accessToken, callback);
+    }
+
+    /** Updates only the current user's own profile through a security-invoker RPC. */
+    public static void updateMyProfile(String username, String displayName, String bio,
+                                       String accessToken, Callback callback) {
+        if (!isValidToken(accessToken)) {
+            deliverError(callback, "A valid Rozygram session is required", 0);
+            return;
+        }
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("new_username", username);
+            payload.put("new_display_name", displayName);
+            payload.put("new_bio", bio);
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare profile update", 0);
+            return;
+        }
+        requestArray("POST", "/rest/v1/rpc/update_my_profile", payload, accessToken, callback);
+    }
+
     /** Searches public Rozygram profiles by username or display name. */
     public static void searchUsers(String query, String accessToken, Callback callback) {
         if (query == null || query.trim().length() < 2 || !isValidToken(accessToken)) {
