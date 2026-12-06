@@ -220,7 +220,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/search" && req.method === "GET") {
-      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^a-zA-Z0-9_ ]/g, "").slice(0, 30);
+      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^\p{L}\p{N}_ ]/gu, "").slice(0, 30);
       if (term.length < 2) return badRequest("Search query must contain at least 2 characters");
       const { data, error } = await supabase.from("profiles")
         .select("id, username, display_name, avatar_url, bio")
@@ -440,7 +440,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/channels/search" && req.method === "GET") {
-      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^a-zA-Z0-9_ ]/g, "").slice(0, 32);
+      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^\p{L}\p{N}_ ]/gu, "").slice(0, 32);
       if (term.length < 2) return badRequest("Search query must contain at least 2 characters");
       const { data, error } = await supabase.from("conversation_settings")
         .select("conversation_id,description,public_username,conversations!inner(id,title,kind)")
