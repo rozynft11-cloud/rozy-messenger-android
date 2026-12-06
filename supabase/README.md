@@ -2,31 +2,53 @@
 
 This backend belongs to the existing Rozygram Android repository. It is not a second application.
 
-## Hosted project
+## Hosted infrastructure
 
 - Supabase project ref: `jdspifgirznhyhcxtkdi`
 - Region: Europe (eu-west-1)
+- Project status at last check: ACTIVE_HEALTHY
 - API base: `https://jdspifgirznhyhcxtkdi.supabase.co`
 - Edge API: `https://jdspifgirznhyhcxtkdi.supabase.co/functions/v1/rozygram-api`
+- Private media bucket: `rozygram-media`
 
-The database currently contains the Rozygram profile, conversation, membership, message, device-token and blocking tables. Row Level Security is enabled. Private media storage bucket: `rozygram-media`.
+The database has profiles, conversations (direct/group/channel), members, messages, device tokens, user blocks, reactions, attachment metadata and pinned messages. RLS is enabled on all application tables. Realtime publication includes conversations, memberships, messages and reactions.
 
 ## API v1
 
-All endpoints except the health route require a valid Supabase access token:
-`Authorization: Bearer <access_token>`.
+The Edge Function gateway allows the health route to be called without a JWT. Every application route independently validates the caller's Supabase access token using Auth and then relies on database RLS.
 
-- `GET /health` — service status (the function gateway itself is configured to require a valid JWT).
-- `GET /v1/me` — current user's profile.
-- `PATCH /v1/me` — update username, display name and bio.
+Send `Authorization: Bearer <access_token>` to application routes.
+
+- `GET /health` — public service health.
+- `GET /v1/me`, `PATCH /v1/me` — read/update profile.
+- `GET /v1/search?q=<term>` — find users by username/display name.
 - `GET /v1/inbox` — current user's conversations.
-- `POST /v1/direct` — create/open a direct conversation; JSON: `{"peer_id":"<uuid>"}`.
-- `POST /v1/groups` — create a group; JSON: `{"title":"...","member_ids":["<uuid>"]}`.
-- `POST /v1/messages` — send a message; JSON includes `conversation_id` and `body`.
-- `GET /v1/conversations/<uuid>/messages` — read messages for a conversation.
+- `POST /v1/direct` — open/create direct conversation; JSON: `{"peer_id":"<uuid>"}`.
+- `POST /v1/groups` — create group; JSON: `{"title":"...","member_ids":["<uuid>"]}`.
+- `POST /v1/messages` — send text/media-reference message.
+- `GET /v1/conversations/<uuid>/messages` — fetch conversation history.
+- `POST /v1/messages/edit`, `POST /v1/messages/delete` — edit/soft-delete own message.
+- `POST /v1/messages/read` — update read position.
+- `POST /v1/reactions`, `POST /v1/reactions/remove` — add/remove own reaction.
+- `GET|POST|DELETE /v1/conversations/<uuid>/pins` — list/pin/unpin (admin/owner).
+- `POST /v1/presence` — update last-seen timestamp.
+- `POST /v1/devices` — register Android/iOS push token.
+- `POST /v1/media/upload-url` — obtain a short-lived signed upload URL after membership and file checks.
+- `POST /v1/media/attach` — register uploaded media against a message.
+- `GET /v1/media/download-url?path=<storage_path>` — obtain a 5-minute signed download URL.
 
-The API uses the caller's JWT and database RLS; it does not use a service-role key in the mobile client or function code.
+Media files are stored privately. Storage paths are scoped to conversation and uploader. Signed URLs expire and are not permanent public links.
 
-## Independence status
+## Security
 
-This is the first live Rozygram server API layer. The Android client still contains Telegram networking code and has not yet been switched to these endpoints. SMS delivery provider configuration, client-side Supabase authentication, realtime subscriptions, push delivery and complete media migration are still required before the app is independent of Telegram. Do not remove Telegram networking until the replacement paths are implemented and tested in the existing Android app.
+- Application routes validate the access token with Supabase Auth.
+- The mobile client must use only the publishable/anon key; never embed a service-role key.
+- Row Level Security protects profiles, conversations, members, messages, reactions, attachments, pins, blocks and device tokens.
+- Media bucket policies restrict upload/read/delete to conversation members and uploader paths.
+- Security advisor last checked: no findings.
+
+## Remaining work before Telegram independence
+
+This is a live Rozygram backend foundation, not yet a complete production replacement for Telegram. The Android app still contains Telegram networking and has not been migrated to these endpoints. Still required: configure and test SMS OTP delivery provider, integrate Supabase Auth in the existing Android app, wire realtime/push delivery, migrate every Android message/media path, implement production channel administration and membership management, and test at scale. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
+
+The current Supabase project is provider-hosted infrastructure in the EU region, not a physical server owned/operated by Rozygram. It removes Telegram as the messaging backend once the client is migrated, but remains dependent on Supabase as infrastructure provider.
