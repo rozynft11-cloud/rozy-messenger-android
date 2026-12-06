@@ -55,7 +55,7 @@ Deno.test("media filenames cannot inject folder separators", () => {
 });
 
 Deno.test("media filenames are NFC-normalized and length bounded", () => {
-  const decomposed = "Cafe\\u0301.png";
+  const decomposed = "Cafe" + String.fromCharCode(0x0301) + ".png";
   if (sanitizeMediaFileName(decomposed) !== "Café.png") {
     throw new Error("Filename was not normalized to NFC");
   }
