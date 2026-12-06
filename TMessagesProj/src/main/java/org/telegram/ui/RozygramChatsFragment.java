@@ -293,7 +293,7 @@ public final class RozygramChatsFragment extends BaseFragment {
                                                                         .setMessage("Этот пользователь будет добавлен в ваш список блокировки.")
                                                                         .setNegativeButton("Отмена", null)
                                                                         .setPositiveButton("Заблокировать", (confirmDialog, which) ->
-                                                                                SupabaseModerationClient.blockUser(peerId, accessToken,
+                                                                                SupabaseModerationClient.blockUser(userId, peerId, accessToken,
                                                                                         (success, message, statusCode) -> {
                                                                                             status.setText(success
                                                                                                     ? "Пользователь заблокирован"
