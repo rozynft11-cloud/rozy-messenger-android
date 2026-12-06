@@ -18,7 +18,8 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
   const url = new URL(req.url);
-  const path = url.pathname.endsWith("/") ? url.pathname.slice(0, -1) : url.pathname;
+  const rawPath = url.pathname.startsWith("/rozygram-api/") ? url.pathname.slice("/rozygram-api".length) : url.pathname;
+  const path = rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
   if (path === "/health" && req.method === "GET") {
     return json({ service: "Rozygram API", status: "online", version: 1 });
   }
