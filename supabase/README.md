@@ -43,7 +43,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `GET|POST /v1/reactions`, `POST /v1/reactions/remove` — list/add/remove own reactions.
 - `GET|POST|DELETE /v1/conversations/<uuid>/pins` — list/pin/unpin (admin/owner).
 - `POST /v1/presence` — update last-seen timestamp.
-- `POST /v1/devices` — register Android/iOS push token.
+- `POST /v1/devices`, `DELETE /v1/devices?token=<push_token>` — register or unregister the current user's Android/iOS push token; deletion is scoped to the authenticated user.
 - `POST /v1/media/upload-url` — obtain a short-lived signed upload URL after membership and file checks.
 - `POST /v1/media/attach` — register uploaded media against a message.
 - `GET /v1/media/download-url?path=<storage_path>` — obtain a 5-minute signed download URL.
