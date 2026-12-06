@@ -77,6 +77,17 @@ begin
     raise exception 'FAIL: pin/block creation timestamps are not server-managed';
   end if;
 
+  if not exists(
+    select 1 from storage.buckets
+    where id='rozygram-media' and not public and file_size_limit=52428800
+  ) then raise exception 'FAIL: Rozygram media bucket must remain private with a 50 MB limit'; end if;
+
+  if exists(
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects' and cmd='UPDATE'
+      and 'authenticated'=any(roles)
+  ) then raise exception 'FAIL: authenticated users must not be able to replace existing media objects'; end if;
+
   if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='messages_active_media_path_idx') then
