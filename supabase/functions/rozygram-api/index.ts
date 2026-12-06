@@ -54,7 +54,11 @@ Deno.serve(async (req: Request) => {
         new_bio: body.bio ?? null,
       });
       if (error) return json({ error: error.message }, 400);
-      return json({ profile: data });
+      const { data: profile, error: profileError } = await supabase.from("profiles")
+        .select("id, username, display_name, avatar_url, bio, created_at, last_seen_at")
+        .eq("id", user.id).single();
+      if (profileError) return json({ error: profileError.message }, 400);
+      return json({ profile });
     }
     if (path === "/v1/inbox" && req.method === "GET") {
       const { data, error } = await supabase.rpc("get_my_conversations");
@@ -103,6 +107,95 @@ Deno.serve(async (req: Request) => {
         .order("created_at", { ascending: false }).limit(limit);
       if (error) return json({ error: error.message }, 400);
       return json({ messages: (data ?? []).reverse() });
+    }
+
+    if (path === "/v1/search" && req.method === "GET") {
+      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^a-zA-Z0-9_ ]/g, "").slice(0, 30);
+      if (term.length < 2) return badRequest("Search query must contain at least 2 characters");
+      const { data, error } = await supabase.from("profiles")
+        .select("id, username, display_name, avatar_url, bio")
+        .or("username.ilike.%"+term+"%,display_name.ilike.%"+term+"%")
+        .neq("id", user.id).limit(30);
+      if (error) return json({ error: error.message }, 400);
+      return json({ users: data ?? [] });
+    }
+    if (path === "/v1/messages/edit" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.message_id !== "string" || typeof body.body !== "string") return badRequest("message_id and body are required");
+      const { error } = await supabase.rpc("edit_own_message", { p_message_id: body.message_id, p_body: body.body });
+      if (error) return json({ error: error.message }, 400);
+      return json({ updated: true });
+    }
+    if (path === "/v1/messages/delete" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.message_id !== "string") return badRequest("message_id is required");
+      const { error } = await supabase.rpc("soft_delete_own_message", { p_message_id: body.message_id });
+      if (error) return json({ error: error.message }, 400);
+      return json({ deleted: true });
+    }
+    if (path === "/v1/messages/read" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
+      const { error } = await supabase.rpc("mark_conversation_read", { p_conversation_id: body.conversation_id });
+      if (error) return json({ error: error.message }, 400);
+      return json({ read: true });
+    }
+    if (path === "/v1/reactions" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.message_id !== "string" || typeof body.emoji !== "string") return badRequest("message_id and emoji are required");
+      const { data, error } = await supabase.from("message_reactions")
+        .upsert({ message_id: body.message_id, user_id: user.id, emoji: body.emoji }, { onConflict: "message_id,user_id,emoji" })
+        .select("message_id,user_id,emoji,created_at").single();
+      if (error) return json({ error: error.message }, 400);
+      return json({ reaction: data }, 201);
+    }
+    if (path === "/v1/reactions/remove" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.message_id !== "string" || typeof body.emoji !== "string") return badRequest("message_id and emoji are required");
+      const { error } = await supabase.from("message_reactions")
+        .delete().eq("message_id", body.message_id).eq("user_id", user.id).eq("emoji", body.emoji);
+      if (error) return json({ error: error.message }, 400);
+      return json({ removed: true });
+    }
+    if (path === "/v1/devices" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.token !== "string" || body.token.length < 10) return badRequest("A valid push token is required");
+      const platform = body.platform === "ios" ? "ios" : "android";
+      const { data, error } = await supabase.from("device_tokens")
+        .upsert({ user_id: user.id, token: body.token, platform }, { onConflict: "token" })
+        .select("id, platform, created_at").single();
+      if (error) return json({ error: error.message }, 400);
+      return json({ device: data }, 201);
+    }
+    if (path === "/v1/presence" && req.method === "POST") {
+      const { data, error } = await supabase.rpc("update_my_presence");
+      if (error) return json({ error: error.message }, 400);
+      return json({ last_seen_at: data });
+    }
+    const pinMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/pins$/i);
+    if (pinMatch && req.method === "GET") {
+      const { data, error } = await supabase.from("pinned_messages")
+        .select("conversation_id,message_id,pinned_by,created_at,messages(id,sender_id,body,message_type,created_at)")
+        .eq("conversation_id", pinMatch[1]).order("created_at", { ascending: false });
+      if (error) return json({ error: error.message }, 400);
+      return json({ pins: data ?? [] });
+    }
+    if (pinMatch && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.message_id !== "string") return badRequest("message_id is required");
+      const { data, error } = await supabase.from("pinned_messages")
+        .insert({ conversation_id: pinMatch[1], message_id: body.message_id, pinned_by: user.id })
+        .select("conversation_id,message_id,pinned_by,created_at").single();
+      if (error) return json({ error: error.message }, 400);
+      return json({ pin: data }, 201);
+    }
+    if (pinMatch && req.method === "DELETE") {
+      const messageId = url.searchParams.get("message_id");
+      if (!messageId) return badRequest("message_id query parameter is required");
+      const { error } = await supabase.from("pinned_messages")
+        .delete().eq("conversation_id", pinMatch[1]).eq("message_id", messageId);
+      if (error) return json({ error: error.message }, 400);
+      return json({ unpinned: true });
     }
     return json({ error: "Route not found" }, 404);
   } catch {
