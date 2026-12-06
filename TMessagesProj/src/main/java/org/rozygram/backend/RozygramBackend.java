@@ -124,6 +124,24 @@ public final class RozygramBackend {
         });
     }
 
+    public static void searchUsers(String accessToken, String query, Callback callback) {
+        String safeQuery = query == null ? "" : query.trim();
+        if (safeQuery.length() < 2) {
+            callback.onError(new IllegalArgumentException("Enter at least 2 characters"));
+            return;
+        }
+        String path = "/rest/v1/profiles?select=id,username,display_name,avatar_url,bio"
+                + "&or=(username.ilike.*" + encode(safeQuery) + "*,display_name.ilike.*"
+                + encode(safeQuery) + "*)&limit=20";
+        requestAsync("GET", path, accessToken, null, callback);
+    }
+
+    public static void loadProfileByUsername(String accessToken, String username, Callback callback) {
+        requestAsync("GET", "/rest/v1/profiles?select=id,username,display_name,avatar_url,bio"
+                + "&username=eq." + encode(username) + "&limit=1",
+                accessToken, null, callback);
+    }
+
     public static void loadOwnProfile(String accessToken, String userId, Callback callback) {
         requestAsync("GET", "/rest/v1/profiles?select=*&id=eq." + encode(userId) + "&limit=1",
                 accessToken, null, callback);
