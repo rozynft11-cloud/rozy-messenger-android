@@ -41,6 +41,9 @@ public class RozygramHomeActivity extends Activity {
     private String activeConversationTitle;
     private EditText activeMessageInput;
     private SupabaseRealtimeClient realtimeClient;
+    private JSONArray loadedMessages = new JSONArray();
+    private Button loadOlderButton;
+    private boolean loadingOlderMessages;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -178,6 +181,8 @@ public class RozygramHomeActivity extends Activity {
     private void showChats() {
         closeRealtime();
         activeConversationId = null;
+        loadOlderButton = null;
+        loadedMessages = new JSONArray();
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
         status.setText("Ваши чаты Rozygram");
         LinearLayout actions = new LinearLayout(this);
@@ -409,11 +414,17 @@ public class RozygramHomeActivity extends Activity {
         header.addView(heading, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(header, matchWrap());
         back.setOnClickListener(v -> showChats());
+        loadedMessages = new JSONArray();
+        loadingOlderMessages = false;
+        loadOlderButton = button("Загрузить предыдущие сообщения");
+        loadOlderButton.setEnabled(false);
+        root.addView(loadOlderButton, matchWrap());
         ScrollView scroll = new ScrollView(this);
         LinearLayout messages = new LinearLayout(this);
         messages.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(messages);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        loadOlderButton.setOnClickListener(v -> loadOlderMessages(id, messages, scroll));
         LinearLayout composer = new LinearLayout(this);
         composer.setOrientation(LinearLayout.HORIZONTAL);
         EditText input = new EditText(this);
@@ -471,92 +482,168 @@ public class RozygramHomeActivity extends Activity {
         SupabaseMessagingClient.getMessages(id, accessToken, 100,
                 new SupabaseMessagingClient.Callback() {
             @Override public void onSuccess(JSONArray data) {
-                messages.removeAllViews();
-                for (int i = data.length() - 1; i >= 0; i--) {
-                    JSONObject message = data.optJSONObject(i);
-                    if (message == null) continue;
-                    String sender = message.optString("sender_id");
-                    String body = message.optString("body");
-                    String type = message.optString("message_type", "text");
-                    String mediaPath = message.optString("media_path", "");
-                    if (body.isEmpty() && !"text".equals(type)) body = "Вложение: " + type;
-                    TextView bubble = new TextView(RozygramHomeActivity.this);
-                    bubble.setText((sender.equals(userId) ? "Вы: " : "") + body);
-                    bubble.setTextColor(0xFFFFFFFF);
-                    bubble.setTextSize(15);
-                    bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
-                    bubble.setBackgroundColor(sender.equals(userId) ? 0xFF245B80 : 0xFF263449);
-                    LinearLayout.LayoutParams lp = matchWrap();
-                    lp.setMargins(0, dp(3), 0, dp(3));
-                    messages.addView(bubble, lp);
-                    if (sender.equals(userId) && "text".equals(type)) {
-                        final String messageId = message.optString("id");
-                        final String originalText = message.optString("body");
-                        bubble.setOnLongClickListener(view -> {
-                            new AlertDialog.Builder(RozygramHomeActivity.this)
-                                    .setTitle("Сообщение")
-                                    .setItems(new String[]{"Изменить", "Удалить"}, (dialog, choice) -> {
-                                        if (choice == 0) {
-                                            EditText edit = new EditText(RozygramHomeActivity.this);
-                                            edit.setText(originalText);
-                                            new AlertDialog.Builder(RozygramHomeActivity.this)
-                                                    .setTitle("Изменить сообщение")
-                                                    .setView(edit)
-                                                    .setNegativeButton("Отмена", null)
-                                                    .setPositiveButton("Сохранить", (d, w) ->
-                                                            SupabaseMessagingClient.editTextMessage(
-                                                                    messageId, edit.getText().toString(),
-                                                                    accessToken, new SupabaseMessagingClient.Callback() {
-                                                                @Override public void onSuccess(JSONArray ignored) {
-                                                                    loadMessages(id, messages);
-                                                                }
-                                                                @Override public void onError(String error, int code) { toast(error); }
-                                                            })).show();
-                                        } else {
-                                            new AlertDialog.Builder(RozygramHomeActivity.this)
-                                                    .setMessage("Удалить это сообщение?")
-                                                    .setNegativeButton("Отмена", null)
-                                                    .setPositiveButton("Удалить", (d, w) ->
-                                                            SupabaseMessagingClient.deleteMessage(
-                                                                    messageId, accessToken, new SupabaseMessagingClient.Callback() {
-                                                                @Override public void onSuccess(JSONArray ignored) {
-                                                                    loadMessages(id, messages);
-                                                                }
-                                                                @Override public void onError(String error, int code) { toast(error); }
-                                                            })).show();
-                                        }
-                                    }).show();
-                            return true;
-                        });
-                    }
-                    if ("image".equals(type) && !mediaPath.isEmpty()) {
-                        ImageView preview = new ImageView(RozygramHomeActivity.this);
-                        preview.setAdjustViewBounds(true);
-                        preview.setMaxHeight(dp(260));
-                        preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-                        preview.setBackgroundColor(0xFF1E293B);
-                        LinearLayout.LayoutParams imageLp = new LinearLayout.LayoutParams(-1, dp(180));
-                        imageLp.setMargins(0, 0, 0, dp(8));
-                        messages.addView(preview, imageLp);
-                        SupabaseStorageClient.downloadFile(mediaPath, accessToken,
-                                new SupabaseStorageClient.DownloadCallback() {
-                            @Override public void onSuccess(byte[] bytes, String contentType) {
-                                preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
-                            }
-                            @Override public void onError(String error, int code) {
-                                preview.setContentDescription("Не удалось загрузить изображение");
-                            }
-                        });
-                    }
+                loadedMessages = data;
+                renderMessages(id, messages, data, true);
+                if (loadOlderButton != null) {
+                    boolean hasOlder = data.length() >= 100;
+                    loadOlderButton.setEnabled(hasOlder);
+                    loadOlderButton.setText(hasOlder
+                            ? "Загрузить предыдущие сообщения" : "Больше предыдущих сообщений нет");
                 }
-                SupabaseMessagingClient.markConversationRead(id, userId, accessToken,
-                        new SupabaseMessagingClient.Callback() {
-                    @Override public void onSuccess(JSONArray ignored) {}
-                    @Override public void onError(String message, int code) {}
-                });
             }
             @Override public void onError(String message, int code) { toast(message); }
         });
+    }
+
+    private void loadOlderMessages(String id, LinearLayout messages, ScrollView scroll) {
+        if (loadingOlderMessages || loadedMessages.length() == 0) return;
+        JSONObject oldest = loadedMessages.optJSONObject(loadedMessages.length() - 1);
+        if (oldest == null) return;
+        String cursorCreatedAt = oldest.optString("created_at", "");
+        String cursorMessageId = oldest.optString("id", "");
+        if (cursorCreatedAt.isEmpty() || cursorMessageId.isEmpty()) {
+            toast("Не удалось определить начало истории сообщений");
+            return;
+        }
+
+        loadingOlderMessages = true;
+        int previousScrollY = scroll.getScrollY();
+        int previousContentHeight = messages.getHeight();
+        if (loadOlderButton != null) {
+            loadOlderButton.setEnabled(false);
+            loadOlderButton.setText("Загружаем…");
+        }
+
+        SupabaseMessagingClient.getMessagesBefore(id, cursorCreatedAt, cursorMessageId,
+                accessToken, 100, new SupabaseMessagingClient.Callback() {
+            @Override public void onSuccess(JSONArray older) {
+                loadingOlderMessages = false;
+                if (older.length() == 0) {
+                    if (loadOlderButton != null) {
+                        loadOlderButton.setText("Больше предыдущих сообщений нет");
+                        loadOlderButton.setEnabled(false);
+                    }
+                    return;
+                }
+
+                JSONArray combined = new JSONArray();
+                for (int i = 0; i < loadedMessages.length(); i++) {
+                    combined.put(loadedMessages.optJSONObject(i));
+                }
+                for (int i = 0; i < older.length(); i++) {
+                    combined.put(older.optJSONObject(i));
+                }
+                loadedMessages = combined;
+                renderMessages(id, messages, combined, false);
+
+                scroll.post(() -> {
+                    int addedHeight = Math.max(0, messages.getHeight() - previousContentHeight);
+                    scroll.scrollTo(0, previousScrollY + addedHeight);
+                });
+                if (loadOlderButton != null) {
+                    boolean hasMore = older.length() >= 100;
+                    loadOlderButton.setEnabled(hasMore);
+                    loadOlderButton.setText(hasMore
+                            ? "Загрузить предыдущие сообщения" : "Больше предыдущих сообщений нет");
+                }
+            }
+            @Override public void onError(String message, int code) {
+                loadingOlderMessages = false;
+                if (loadOlderButton != null) {
+                    loadOlderButton.setEnabled(true);
+                    loadOlderButton.setText("Загрузить предыдущие сообщения");
+                }
+                toast(message);
+            }
+        });
+    }
+
+    private void renderMessages(String id, LinearLayout messages, JSONArray data, boolean markRead) {
+        messages.removeAllViews();
+        for (int i = data.length() - 1; i >= 0; i--) {
+            JSONObject message = data.optJSONObject(i);
+            if (message == null) continue;
+            String sender = message.optString("sender_id");
+            String body = message.optString("body");
+            String type = message.optString("message_type", "text");
+            String mediaPath = message.optString("media_path", "");
+            if (body.isEmpty() && !"text".equals(type)) body = "Вложение: " + type;
+            TextView bubble = new TextView(RozygramHomeActivity.this);
+            bubble.setText((sender.equals(userId) ? "Вы: " : "") + body);
+            bubble.setTextColor(0xFFFFFFFF);
+            bubble.setTextSize(15);
+            bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
+            bubble.setBackgroundColor(sender.equals(userId) ? 0xFF245B80 : 0xFF263449);
+            LinearLayout.LayoutParams lp = matchWrap();
+            lp.setMargins(0, dp(3), 0, dp(3));
+            messages.addView(bubble, lp);
+            if (sender.equals(userId) && "text".equals(type)) {
+                final String messageId = message.optString("id");
+                final String originalText = message.optString("body");
+                bubble.setOnLongClickListener(view -> {
+                    new AlertDialog.Builder(RozygramHomeActivity.this)
+                            .setTitle("Сообщение")
+                            .setItems(new String[]{"Изменить", "Удалить"}, (dialog, choice) -> {
+                                if (choice == 0) {
+                                    EditText edit = new EditText(RozygramHomeActivity.this);
+                                    edit.setText(originalText);
+                                    new AlertDialog.Builder(RozygramHomeActivity.this)
+                                            .setTitle("Изменить сообщение")
+                                            .setView(edit)
+                                            .setNegativeButton("Отмена", null)
+                                            .setPositiveButton("Сохранить", (d, w) ->
+                                                    SupabaseMessagingClient.editTextMessage(
+                                                            messageId, edit.getText().toString(),
+                                                            accessToken, new SupabaseMessagingClient.Callback() {
+                                                        @Override public void onSuccess(JSONArray ignored) {
+                                                            loadMessages(id, messages);
+                                                        }
+                                                        @Override public void onError(String error, int code) { toast(error); }
+                                                    })).show();
+                                } else {
+                                    new AlertDialog.Builder(RozygramHomeActivity.this)
+                                            .setMessage("Удалить это сообщение?")
+                                            .setNegativeButton("Отмена", null)
+                                            .setPositiveButton("Удалить", (d, w) ->
+                                                    SupabaseMessagingClient.deleteMessage(
+                                                            messageId, accessToken, new SupabaseMessagingClient.Callback() {
+                                                        @Override public void onSuccess(JSONArray ignored) {
+                                                            loadMessages(id, messages);
+                                                        }
+                                                        @Override public void onError(String error, int code) { toast(error); }
+                                                    })).show();
+                                }
+                            }).show();
+                    return true;
+                });
+            }
+            if ("image".equals(type) && !mediaPath.isEmpty()) {
+                ImageView preview = new ImageView(RozygramHomeActivity.this);
+                preview.setAdjustViewBounds(true);
+                preview.setMaxHeight(dp(260));
+                preview.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                preview.setBackgroundColor(0xFF1E293B);
+                LinearLayout.LayoutParams imageLp = new LinearLayout.LayoutParams(-1, dp(180));
+                imageLp.setMargins(0, 0, 0, dp(8));
+                messages.addView(preview, imageLp);
+                SupabaseStorageClient.downloadFile(mediaPath, accessToken,
+                        new SupabaseStorageClient.DownloadCallback() {
+                    @Override public void onSuccess(byte[] bytes, String contentType) {
+                        preview.setImageBitmap(BitmapFactory.decodeByteArray(bytes, 0, bytes.length));
+                    }
+                    @Override public void onError(String error, int code) {
+                        preview.setContentDescription("Не удалось загрузить изображение");
+                    }
+                });
+            }
+        }
+        if (markRead) {
+            SupabaseMessagingClient.markConversationRead(id, userId, accessToken,
+                    new SupabaseMessagingClient.Callback() {
+                @Override public void onSuccess(JSONArray ignored) {}
+                @Override public void onError(String message, int code) {}
+            });
+        }
     }
 
     @Override
