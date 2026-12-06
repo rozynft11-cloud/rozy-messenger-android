@@ -199,6 +199,12 @@ public final class RozygramChatsFragment extends BaseFragment {
     }
 
     private void loadConversations() {
+        if (realtimeSubscription != null) {
+            realtimeSubscription.close();
+            realtimeSubscription = null;
+        }
+        activeConversationId = null;
+        activeMessagesView = null;
         if (userId == null || accessToken == null) {
             restoreSession();
             return;
