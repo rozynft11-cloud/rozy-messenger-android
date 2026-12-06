@@ -76,6 +76,10 @@ A private notification outbox is populated by the message-insert trigger. The da
 
 The Edge Function is active (API version 27; notification worker version 6) and the schedule is installed. The latest cron invocation completed successfully; actual push delivery remains unverified because no Firebase service account is configured. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
 
+## Conversation and messaging write-path hardening
+
+Authenticated clients can no longer insert directly into `conversations` or `conversation_members`, or update `messages` directly. Conversation creation and membership changes are routed through validated RPCs with a 200-member cap, block checks, and serialized administrative changes. Message edits and soft deletes use sender-checked RPCs. Profile timestamp/identity columns are server-owned, conversation metadata no longer exposes the legacy `join_code`, and attachment/pin/reaction policies validate active message and conversation relationships. Soft-deleted message content, attachments, reactions, and pins are hidden from read policies.
+
 ## Scheduled operational cleanup
 
 A private cleanup function runs daily at 03:17 UTC through `pg_cron`. It removes expired or revoked invite records after 30 days, rate-limit buckets older than 2 days, processed notification records older than 30 days, and terminal failed notification records older than 90 days. The function is in the non-exposed `private` schema; execution is denied to `anon` and `authenticated` and granted only to `service_role` (the scheduled database job runs with its database owner privileges). The cleanup function was manually invoked once after deployment and returned zero deletions, confirming it executed without changing current records.
