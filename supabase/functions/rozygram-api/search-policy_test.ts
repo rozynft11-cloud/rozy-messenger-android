@@ -17,5 +17,5 @@ Deno.test("search removes PostgREST filter syntax and wildcard characters", () =
 
 Deno.test("search term length is bounded", () => {
   const actual = sanitizeSearchTerm("Оченьдлинноепоисковоеслово", 8);
-  if (actual !== "Оченьдл") throw new Error("Search length limit was not enforced");
+  if (actual !== "Оченьдли") throw new Error("Search length limit was not enforced");
 });
