@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { validateMessagePayload } from "./message-policy.ts";
+import { isMessageUuid, validateMessageEditPayload, validateMessagePayload } from "./message-policy.ts";
 
 const conversationId = "11111111-1111-4111-8111-111111111111";
 const replyId = "22222222-2222-4222-8222-222222222222";
@@ -69,4 +69,22 @@ Deno.test("rejects oversized body and media path", () => {
     message_type: "file",
     media_path: "x".repeat(513),
   }).ok, false);
+});
+
+Deno.test("accepts bounded message edits and permits clearing a caption", () => {
+  const result = validateMessageEditPayload({ message_id: replyId, body: "" });
+  assertEquals(result.ok, true);
+  if (result.ok) assertEquals(result.value.body, "");
+});
+
+Deno.test("rejects malformed or oversized message edits", () => {
+  assertEquals(validateMessageEditPayload({ message_id: "bad", body: "edited" }).ok, false);
+  assertEquals(validateMessageEditPayload({ message_id: replyId, body: "x".repeat(20001) }).ok, false);
+  assertEquals(validateMessageEditPayload({ message_id: replyId, body: 123 }).ok, false);
+});
+
+Deno.test("UUID helper rejects non-string and malformed identifiers", () => {
+  assertEquals(isMessageUuid(null), false);
+  assertEquals(isMessageUuid("not-a-uuid"), false);
+  assertEquals(isMessageUuid(replyId), true);
 });
