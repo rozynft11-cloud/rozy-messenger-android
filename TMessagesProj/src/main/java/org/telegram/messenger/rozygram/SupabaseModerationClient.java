@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import org.json.JSONObject;
+import org.json.JSONArray;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -26,6 +27,46 @@ public final class SupabaseModerationClient {
 
     public interface Callback {
         void onComplete(boolean success, String message, int statusCode);
+    }
+
+    public interface UsersCallback {
+        void onSuccess(JSONArray users);
+        void onError(String message, int statusCode);
+    }
+
+    public static void getBlockedUsers(String accessToken, UsersCallback callback) {
+        if (!isToken(accessToken)) {
+            deliverUsersError(callback, "A valid Rozygram session is required", 0);
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(SUPABASE_URL
+                        + "/rest/v1/user_blocks?select=blocked_id,created_at&order=created_at.desc").openConnection();
+                connection.setRequestMethod("GET");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(20000);
+                connection.setRequestProperty("apikey", PUBLISHABLE_KEY);
+                connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+                connection.setRequestProperty("Accept", "application/json");
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                String response = readFully(stream);
+                if (status >= 200 && status < 300) {
+                    JSONArray users = response.isEmpty() ? new JSONArray() : new JSONArray(response);
+                    if (callback != null) MAIN.post(() -> callback.onSuccess(users));
+                } else {
+                    JSONObject error = response.isEmpty() ? new JSONObject() : new JSONObject(response);
+                    deliverUsersError(callback, error.optString("message", "Could not load block list"), status);
+                }
+            } catch (Exception e) {
+                deliverUsersError(callback, e.getMessage() == null ? "Network request failed" : e.getMessage(), 0);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
 
     public static void blockUser(String blockerUserId, String blockedUserId, String accessToken, Callback callback) {
@@ -111,6 +152,10 @@ public final class SupabaseModerationClient {
 
     private static boolean isToken(String value) {
         return value != null && !value.trim().isEmpty();
+    }
+
+    private static void deliverUsersError(UsersCallback callback, String message, int status) {
+        if (callback != null) MAIN.post(() -> callback.onError(message, status));
     }
 
     private static void deliver(Callback callback, boolean success, String message, int status) {
