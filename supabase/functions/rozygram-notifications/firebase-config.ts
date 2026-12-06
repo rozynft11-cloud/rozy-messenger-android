@@ -24,9 +24,9 @@ export function parseFirebaseServiceAccount(raw: string): FirebaseServiceAccount
   if (typeof projectId !== "string"
     || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId)) return null;
   if (typeof clientEmail !== "string"
-    || !/^[^@\\s]+@[^@\\s]+\\.iam\\.gserviceaccount\\.com$/.test(clientEmail)) return null;
+    || !/^[^@\s]+@[^@\s]+\.iam\.gserviceaccount\.com$/.test(clientEmail)) return null;
   if (typeof privateKey !== "string"
-    || !/-----BEGIN PRIVATE KEY-----[\\s\\S]+-----END PRIVATE KEY-----/.test(privateKey.replace(/\\\\n/g, "\\n"))) {
+    || !/-----BEGIN PRIVATE KEY-----[\s\S]+-----END PRIVATE KEY-----/.test(privateKey.replace(/\\n/g, "\n"))) {
     return null;
   }
   if (tokenUri !== undefined && tokenUri !== GOOGLE_OAUTH_TOKEN_URI) return null;
