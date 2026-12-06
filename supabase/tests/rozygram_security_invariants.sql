@@ -50,6 +50,13 @@ begin
     raise exception 'FAIL: attachment creation timestamp is client-writable without its server trigger';
   end if;
 
+  if has_table_privilege('authenticated','public.message_attachments','UPDATE')
+     or has_table_privilege('authenticated','public.pinned_messages','UPDATE')
+     or has_table_privilege('anon','public.message_attachments','UPDATE')
+     or has_table_privilege('anon','public.pinned_messages','UPDATE') then
+    raise exception 'FAIL: direct attachment/pin UPDATE must be revoked from client roles';
+  end if;
+
   -- Inspect relation ACLs (including inherited roles) rather than
   -- has_table_privilege(), which can conflate column grants with table grants.
   if exists (
