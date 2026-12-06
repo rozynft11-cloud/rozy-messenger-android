@@ -248,11 +248,25 @@ Deno.serve(async (req: Request) => {
       if (typeof body.token !== "string" || body.token.length < 10 || body.token.length > 4096) return badRequest("A valid push token is required");
       if (body.platform !== "android" && body.platform !== "ios") return badRequest("platform must be android or ios");
       const platform = body.platform;
+      // A token is globally unique. Never let a caller transfer a token that
+      // is already bound to another account via ON CONFLICT UPDATE.
+      const { error: insertError } = await supabase.from("device_tokens")
+        .upsert(
+          { user_id: user.id, token: body.token, platform },
+          { onConflict: "token", ignoreDuplicates: true },
+        );
+      if (insertError) return json({ error: insertError.message }, 400);
+
       const { data, error } = await supabase.from("device_tokens")
-        .upsert({ user_id: user.id, token: body.token, platform }, { onConflict: "token" })
-        .select("id, platform, created_at").single();
+        .select("id, platform, created_at")
+        .eq("user_id", user.id)
+        .eq("token", body.token)
+        .maybeSingle();
       if (error) return json({ error: error.message }, 400);
-      return json({ device: data }, 201);
+      if (!data) {
+        return json({ error: "This push token is already registered to another account" }, 409);
+      }
+      return json({ device: data });
     }
 
     if (path === "/v1/devices" && req.method === "DELETE") {
