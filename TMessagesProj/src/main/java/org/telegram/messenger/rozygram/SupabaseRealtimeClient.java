@@ -38,7 +38,7 @@ public final class SupabaseRealtimeClient {
     private static final long HEARTBEAT_SECONDS = 25;
 
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private ScheduledExecutorService scheduler;
     private final AtomicInteger refs = new AtomicInteger(1);
     private WebSocket socket;
     private ScheduledFuture<?> heartbeat;
@@ -186,6 +186,7 @@ public final class SupabaseRealtimeClient {
 
     private void startHeartbeat(WebSocket webSocket) {
         stopHeartbeat();
+        scheduler = Executors.newSingleThreadScheduledExecutor();
         heartbeat = scheduler.scheduleAtFixedRate(() -> {
             if (closed || !webSocket.isOpen()) return;
             try {
@@ -205,6 +206,10 @@ public final class SupabaseRealtimeClient {
         if (heartbeat != null) {
             heartbeat.cancel(true);
             heartbeat = null;
+        }
+        if (scheduler != null) {
+            scheduler.shutdownNow();
+            scheduler = null;
         }
     }
 
