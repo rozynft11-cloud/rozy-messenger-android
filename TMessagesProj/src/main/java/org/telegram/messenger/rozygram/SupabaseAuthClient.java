@@ -70,6 +70,50 @@ public final class SupabaseAuthClient {
         request("POST", "/auth/v1/token?grant_type=password", body, null, callback);
     }
 
+    /**
+     * Requests a one-time SMS code. Phone numbers must use E.164 format.
+     * Supabase Auth sends the SMS through the SMS provider configured in the project.
+     */
+    public static void requestPhoneCode(String phoneE164, Callback callback) {
+        if (phoneE164 == null || !phoneE164.matches("^\\+[1-9][0-9]{7,14}$")) {
+            deliverError(callback, "Enter a valid phone number in international format", 0);
+            return;
+        }
+        JSONObject body = new JSONObject();
+        try {
+            body.put("phone", phoneE164);
+            body.put("create_user", true);
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare phone verification", 0);
+            return;
+        }
+        request("POST", "/auth/v1/otp", body, null, callback);
+    }
+
+    /**
+     * Verifies an SMS code and returns a normal Supabase session.
+     */
+    public static void verifyPhoneCode(String phoneE164, String code, Callback callback) {
+        if (phoneE164 == null || !phoneE164.matches("^\\+[1-9][0-9]{7,14}$")) {
+            deliverError(callback, "Enter a valid phone number in international format", 0);
+            return;
+        }
+        if (code == null || !code.matches("^[0-9]{4,8}$")) {
+            deliverError(callback, "Enter the SMS verification code", 0);
+            return;
+        }
+        JSONObject body = new JSONObject();
+        try {
+            body.put("phone", phoneE164);
+            body.put("token", code);
+            body.put("type", "sms");
+        } catch (JSONException e) {
+            deliverError(callback, "Could not prepare SMS verification", 0);
+            return;
+        }
+        request("POST", "/auth/v1/verify", body, null, callback);
+    }
+
     public static void refreshSession(String refreshToken, Callback callback) {
         JSONObject body = new JSONObject();
         try {
