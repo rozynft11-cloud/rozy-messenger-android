@@ -232,10 +232,10 @@ public class RozygramHomeActivity extends Activity {
                     String id = conversation.optString("id");
                     String kind = conversation.optString("kind", "direct");
                     String title = conversation.optString("title");
-                    if (title.isEmpty()) title = "Личный чат";
-                    Button row = button((kind.equals("group") ? "Группа · " : "") + title);
+                    final String chatTitle = title.isEmpty() ? "Личный чат" : title;
+                    Button row = button((kind.equals("group") ? "Группа · " : "") + chatTitle);
                     list.addView(row, matchWrap());
-                    row.setOnClickListener(v -> openConversation(id, title));
+                    row.setOnClickListener(v -> openConversation(id, chatTitle));
                 }
             }
             @Override public void onError(String message, int code) {
