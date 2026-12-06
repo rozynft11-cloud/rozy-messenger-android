@@ -46,6 +46,14 @@ begin
     raise exception 'FAIL: a required integrity or rate-limit trigger is missing';
   end if;
 
+  if not exists(select 1 from pg_trigger where tgname='messages_set_server_managed_fields' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='attachments_set_server_managed_fields' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='profiles_set_server_managed_fields' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='devices_set_server_managed_fields' and not tgisinternal)
+     or not exists(select 1 from pg_trigger where tgname='validate_rozygram_reaction_before_write' and not tgisinternal) then
+    raise exception 'FAIL: server-managed field or reaction validation trigger is missing';
+  end if;
+
   if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='messages_active_media_path_idx') then
