@@ -224,6 +224,12 @@ Deno.serve(async (req: Request) => {
         return badRequest("message_id, conversation_id, path, file_name and mime_type are required");
       }
       if (!body.path.startsWith(body.conversation_id + "/" + user.id + "/")) return json({ error: "Invalid media path" }, 403);
+      const { data: targetMessage, error: targetMessageError } = await supabase.from("messages")
+        .select("id,conversation_id,sender_id").eq("id", body.message_id).maybeSingle();
+      if (targetMessageError || !targetMessage || targetMessage.sender_id !== user.id ||
+          targetMessage.conversation_id !== body.conversation_id) {
+        return json({ error: "Message not found or not owned by current user in this conversation" }, 403);
+      }
       const size = Number(body.size_bytes);
       if (!Number.isSafeInteger(size) || size < 1 || size > 104857600) return badRequest("Invalid file size");
       const { data, error } = await supabase.from("message_attachments").insert({
