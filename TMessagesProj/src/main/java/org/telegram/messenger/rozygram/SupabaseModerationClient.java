@@ -28,13 +28,14 @@ public final class SupabaseModerationClient {
         void onComplete(boolean success, String message, int statusCode);
     }
 
-    public static void blockUser(String blockedUserId, String accessToken, Callback callback) {
-        if (!isUuid(blockedUserId) || !isToken(accessToken)) {
+    public static void blockUser(String blockerUserId, String blockedUserId, String accessToken, Callback callback) {
+        if (!isUuid(blockerUserId) || !isUuid(blockedUserId) || blockerUserId.equals(blockedUserId) || !isToken(accessToken)) {
             deliver(callback, false, "Invalid user or session", 0);
             return;
         }
         JSONObject body = new JSONObject();
         try {
+            body.put("blocker_id", blockerUserId);
             body.put("blocked_id", blockedUserId);
         } catch (Exception e) {
             deliver(callback, false, "Could not prepare block request", 0);
