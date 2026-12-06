@@ -249,7 +249,7 @@ public final class RozygramChatsFragment extends BaseFragment {
             return;
         }
         status.setText("Загружаем список блокировок…");
-        SupabaseModerationClient.getBlockedUsers(accessToken,
+        SupabaseModerationClient.getBlockedUsers(userId, accessToken,
                 new SupabaseModerationClient.UsersCallback() {
                     @Override
                     public void onSuccess(JSONArray users) {
