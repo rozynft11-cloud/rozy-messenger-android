@@ -407,6 +407,16 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ updated: true });
     }
+
+    if (path === "/v1/conversations/members" && req.method === "GET") {
+      const conversationId = url.searchParams.get("conversation_id");
+      if (!conversationId) return badRequest("conversation_id is required");
+      const { data, error } = await supabase.from("conversation_members")
+        .select("user_id,role,joined_at,last_read_at,profiles!conversation_members_user_id_fkey(username,display_name,avatar_url,bio)")
+        .eq("conversation_id", conversationId).order("joined_at", { ascending: true }).limit(500);
+      if (error) return json({ error: error.message }, 400);
+      return json({ members: data ?? [] });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
