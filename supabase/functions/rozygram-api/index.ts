@@ -14,6 +14,18 @@ function json(data: unknown, status = 200) {
 }
 function badRequest(message: string) { return json({ error: message }, 400); }
 
+async function readJsonObject(req: Request): Promise<any | null> {
+  const declaredLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > 262144) return null;
+  try {
+    const value = await req.json();
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
@@ -78,7 +90,8 @@ Deno.serve(async (req: Request) => {
       return json({ profile: data });
     }
     if (path === "/v1/me" && req.method === "PATCH") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       const { data, error } = await supabase.rpc("update_my_profile", {
         new_username: body.username ?? null,
         new_display_name: body.display_name ?? null,
@@ -97,14 +110,16 @@ Deno.serve(async (req: Request) => {
       return json({ conversations: data ?? [] });
     }
     if (path === "/v1/direct" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.peer_id !== "string") return badRequest("peer_id is required");
       const { data, error } = await supabase.rpc("create_direct_conversation", { peer_id: body.peer_id });
       if (error) return json({ error: error.message }, 400);
       return json({ conversation: data }, 201);
     }
     if (path === "/v1/groups" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.title !== "string" || !body.title.trim()) return badRequest("title is required");
       if (!Array.isArray(body.member_ids)) return badRequest("member_ids must be an array");
       if (body.member_ids.length > 200) return badRequest("A group can contain at most 200 invited members");
@@ -117,7 +132,8 @@ Deno.serve(async (req: Request) => {
       return json({ conversation: data }, 201);
     }
     if (path === "/v1/messages" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
       if (typeof body.body !== "string" || !body.body.trim()) return badRequest("body is required");
       if (body.body.length > 20000) return badRequest("Message is too long");
@@ -193,28 +209,32 @@ Deno.serve(async (req: Request) => {
       return json({ users: data ?? [] });
     }
     if (path === "/v1/messages/edit" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.message_id !== "string" || typeof body.body !== "string") return badRequest("message_id and body are required");
       const { error } = await supabase.rpc("edit_own_message", { p_message_id: body.message_id, p_body: body.body });
       if (error) return json({ error: error.message }, 400);
       return json({ updated: true });
     }
     if (path === "/v1/messages/delete" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.message_id !== "string") return badRequest("message_id is required");
       const { error } = await supabase.rpc("soft_delete_own_message", { p_message_id: body.message_id });
       if (error) return json({ error: error.message }, 400);
       return json({ deleted: true });
     }
     if (path === "/v1/messages/read" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
       const { error } = await supabase.rpc("mark_conversation_read", { p_conversation_id: body.conversation_id });
       if (error) return json({ error: error.message }, 400);
       return json({ read: true });
     }
     if (path === "/v1/reactions" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.message_id !== "string" || typeof body.emoji !== "string") return badRequest("message_id and emoji are required");
       const { data, error } = await supabase.from("message_reactions")
         .upsert({ message_id: body.message_id, user_id: user.id, emoji: body.emoji }, { onConflict: "message_id,user_id,emoji" })
@@ -223,7 +243,8 @@ Deno.serve(async (req: Request) => {
       return json({ reaction: data }, 201);
     }
     if (path === "/v1/reactions/remove" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.message_id !== "string" || typeof body.emoji !== "string") return badRequest("message_id and emoji are required");
       const { error } = await supabase.from("message_reactions")
         .delete().eq("message_id", body.message_id).eq("user_id", user.id).eq("emoji", body.emoji);
@@ -231,9 +252,11 @@ Deno.serve(async (req: Request) => {
       return json({ removed: true });
     }
     if (path === "/v1/devices" && req.method === "POST") {
-      const body = await req.json();
-      if (typeof body.token !== "string" || body.token.length < 10) return badRequest("A valid push token is required");
-      const platform = body.platform === "ios" ? "ios" : "android";
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
+      if (typeof body.token !== "string" || body.token.length < 10 || body.token.length > 4096) return badRequest("A valid push token is required");
+      if (body.platform !== "android" && body.platform !== "ios") return badRequest("platform must be android or ios");
+      const platform = body.platform;
       const { data, error } = await supabase.from("device_tokens")
         .upsert({ user_id: user.id, token: body.token, platform }, { onConflict: "token" })
         .select("id, platform, created_at").single();
@@ -254,7 +277,8 @@ Deno.serve(async (req: Request) => {
       return json({ pins: data ?? [] });
     }
     if (pinMatch && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.message_id !== "string") return badRequest("message_id is required");
       const { data, error } = await supabase.from("pinned_messages")
         .insert({ conversation_id: pinMatch[1], message_id: body.message_id, pinned_by: user.id })
@@ -272,7 +296,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/media/upload-url" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string" || typeof body.file_name !== "string" || typeof body.mime_type !== "string") {
         return badRequest("conversation_id, file_name and mime_type are required");
       }
@@ -290,7 +315,8 @@ Deno.serve(async (req: Request) => {
       return json({ path: storagePath, token: data.token, signed_url: data.signedUrl, bucket: "rozygram-media" });
     }
     if (path === "/v1/media/attach" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.message_id !== "string" || typeof body.conversation_id !== "string" || typeof body.path !== "string" ||
           typeof body.file_name !== "string" || typeof body.mime_type !== "string") {
         return badRequest("message_id, conversation_id, path, file_name and mime_type are required");
@@ -338,7 +364,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/channels" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.title !== "string" || !body.title.trim()) return badRequest("title is required");
       const { data, error } = await supabase.rpc("create_channel", {
         channel_title: body.title.trim().slice(0, 100),
@@ -348,7 +375,8 @@ Deno.serve(async (req: Request) => {
       return json({ channel_id: data }, 201);
     }
     if (path === "/v1/conversations/members/add" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string" || typeof body.user_id !== "string") return badRequest("conversation_id and user_id are required");
       const { error } = await supabase.rpc("add_conversation_member", {
         target_conversation_id: body.conversation_id, new_member_id: body.user_id,
@@ -357,7 +385,8 @@ Deno.serve(async (req: Request) => {
       return json({ added: true });
     }
     if (path === "/v1/conversations/members/remove" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string" || typeof body.user_id !== "string") return badRequest("conversation_id and user_id are required");
       const { error } = await supabase.rpc("remove_conversation_member", {
         target_conversation_id: body.conversation_id, target_user_id: body.user_id,
@@ -366,7 +395,8 @@ Deno.serve(async (req: Request) => {
       return json({ removed: true });
     }
     if (path === "/v1/conversations/settings" && req.method === "PATCH") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
       const { error } = await supabase.rpc("update_conversation_settings", {
         target_conversation_id: body.conversation_id,
@@ -418,7 +448,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/invites" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
       const maxUses = Number.isInteger(body.max_uses) ? body.max_uses : 100;
       const expiresAt = typeof body.expires_at === "string" ? body.expires_at : null;
@@ -431,14 +462,16 @@ Deno.serve(async (req: Request) => {
       return json({ invite_code: data }, 201);
     }
     if (path === "/v1/invites/join" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.invite_code !== "string") return badRequest("invite_code is required");
       const { data, error } = await supabase.rpc("join_conversation_invite", { invite: body.invite_code });
       if (error) return json({ error: error.message }, 400);
       return json({ conversation_id: data }, 200);
     }
     if (path === "/v1/invites/revoke" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.invite_code !== "string") return badRequest("invite_code is required");
       const { error } = await supabase.rpc("revoke_conversation_invite", { invite: body.invite_code });
       if (error) return json({ error: error.message }, 400);
@@ -453,7 +486,8 @@ Deno.serve(async (req: Request) => {
       return json({ blocks: data ?? [] });
     }
     if (path === "/v1/blocks" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.user_id !== "string" || body.user_id === user.id) return badRequest("A different user_id is required");
       const { error } = await supabase.from("user_blocks")
         .upsert({ blocker_id: user.id, blocked_id: body.user_id }, { onConflict: "blocker_id,blocked_id" });
@@ -470,7 +504,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/conversations/members/role" && req.method === "POST") {
-      const body = await req.json();
+      const body = await readJsonObject(req);
+      if (!body) return badRequest("A valid JSON object under 256 KB is required");
       if (typeof body.conversation_id !== "string" || typeof body.user_id !== "string" ||
           !["admin", "member"].includes(body.role)) {
         return badRequest("conversation_id, user_id and role (admin/member) are required");
