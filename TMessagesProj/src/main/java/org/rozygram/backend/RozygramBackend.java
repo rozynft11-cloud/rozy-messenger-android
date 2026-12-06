@@ -84,6 +84,21 @@ public final class RozygramBackend {
         return RozygramSessionStore.load(ApplicationLoader.applicationContext);
     }
 
+    public static void signOut(String accessToken, Callback callback) {
+        requestAsync("POST", "/auth/v1/logout", accessToken, new JSONObject(), new Callback() {
+            @Override
+            public void onSuccess(JSONObject result) {
+                RozygramSessionStore.clear(ApplicationLoader.applicationContext);
+                callback.onSuccess(result);
+            }
+
+            @Override
+            public void onError(Exception error) {
+                callback.onError(error);
+            }
+        });
+    }
+
     public static void refreshSession(String refreshToken, Callback callback) {
         JSONObject body = new JSONObject();
         try {
