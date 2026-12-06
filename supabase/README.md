@@ -55,7 +55,7 @@ Media files are stored privately (50 MB per file). Storage paths are scoped to c
 - Media bucket policies restrict upload/read/delete to conversation members and uploader paths.
 - Direct table updates cannot change conversation membership roles or user IDs; clients can update only `last_read_at`. Owners cannot leave a group/channel until ownership transfer is implemented.
 - API rate-limit RPC accepts only the server's known route buckets and rejects caller-supplied limits above 120 requests per minute. Collection endpoints return bounded pages (50–100 rows for search/reactions/attachments/pins/blocks).
-- Group creation rejects raw member arrays larger than 200 entries before inserting any rows. Direct admin additions and invite-link joins enforce the same 200-member cap; invite joins serialize on the conversation row to prevent concurrent over-capacity joins.
+- Group creation caps the final group at 200 total members (including its owner), rejects oversized raw member arrays and deduplicates invitees. Direct admin additions and invite-link joins enforce the same 200-member cap; invite joins serialize on the conversation row to prevent concurrent over-capacity joins.
 - Anonymous execution of privileged channel RPCs is revoked. The advisor still flags the authenticated-only SECURITY DEFINER RPCs for review; each checks `auth.uid()`, has a fixed search path and enforces role/membership checks. Re-run the advisor after each migration.
 
 ## Remaining work before Telegram independence
@@ -70,7 +70,7 @@ The current Supabase project is provider-hosted infrastructure in the EU region,
 
 A private notification outbox is populated by the message-insert trigger. The database worker queue uses row leases, `FOR UPDATE SKIP LOCKED`, bounded retries with exponential backoff and a terminal-failure state. A scheduled `pg_cron` job invokes the deployed `rozygram-notifications` Edge Function every minute through `pg_net`. Its worker credential is generated inside Supabase Vault; only a hash is stored for verification, and the token is not committed to this repository.
 
-The Edge Function is active (API version 26; notification worker version 6) and the schedule is installed. The latest cron invocation completed successfully; actual push delivery remains unverified because no Firebase service account is configured. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
+The Edge Function is active (API version 27; notification worker version 6) and the schedule is installed. The latest cron invocation completed successfully; actual push delivery remains unverified because no Firebase service account is configured. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
 
 ## Phone sign-in provider
 
