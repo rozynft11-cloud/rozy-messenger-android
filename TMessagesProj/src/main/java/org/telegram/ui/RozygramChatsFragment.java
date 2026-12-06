@@ -24,6 +24,7 @@ import org.telegram.messenger.rozygram.SupabaseProfileClient;
 import org.telegram.messenger.rozygram.SupabaseSessionManager;
 import org.telegram.messenger.rozygram.SupabaseSessionStore;
 import org.telegram.messenger.rozygram.SupabaseStorageClient;
+import org.telegram.messenger.rozygram.SupabaseRealtimeClient;
 import org.telegram.ui.ActionBar.BaseFragment;
 
 import java.io.File;
@@ -42,6 +43,7 @@ public final class RozygramChatsFragment extends BaseFragment {
     private String activeConversationId;
     private static final int REQUEST_ROZYGRAM_MEDIA = 7412;
     private TextView activeMessagesView;
+    private SupabaseRealtimeClient.Subscription realtimeSubscription;
 
     @Override
     protected View createView(Context context) {
@@ -392,6 +394,10 @@ public final class RozygramChatsFragment extends BaseFragment {
     }
 
     private void openConversation(String conversationId, String title) {
+        if (realtimeSubscription != null) {
+            realtimeSubscription.close();
+            realtimeSubscription = null;
+        }
         activeConversationId = conversationId;
         content.removeAllViews();
         status.setText(title);
@@ -453,6 +459,21 @@ public final class RozygramChatsFragment extends BaseFragment {
         });
         refresh.setOnClickListener(v -> refreshMessages(conversationId, messages));
         refreshMessages(conversationId, messages);
+        realtimeSubscription = SupabaseRealtimeClient.subscribeToConversation(
+                conversationId, accessToken, new SupabaseRealtimeClient.Listener() {
+                    @Override
+                    public void onConnected() {
+                        status.setText(title + " · онлайн-обновления включены");
+                    }
+                    @Override
+                    public void onMessageChanged(JSONObject event) {
+                        refreshMessages(conversationId, messages);
+                    }
+                    @Override
+                    public void onError(String message) {
+                        status.setText(title + " · " + message + " (можно обновить вручную)");
+                    }
+                });
     }
 
 
