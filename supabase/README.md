@@ -33,13 +33,14 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `GET /v1/conversations/<uuid>/messages` — fetch conversation history.
 - `POST /v1/messages/edit`, `POST /v1/messages/delete` — edit/soft-delete own message.
 - `POST /v1/messages/read` — update read position.
-- `POST /v1/reactions`, `POST /v1/reactions/remove` — add/remove own reaction.
+- `GET|POST /v1/reactions`, `POST /v1/reactions/remove` — list/add/remove own reactions.
 - `GET|POST|DELETE /v1/conversations/<uuid>/pins` — list/pin/unpin (admin/owner).
 - `POST /v1/presence` — update last-seen timestamp.
 - `POST /v1/devices` — register Android/iOS push token.
 - `POST /v1/media/upload-url` — obtain a short-lived signed upload URL after membership and file checks.
 - `POST /v1/media/attach` — register uploaded media against a message.
 - `GET /v1/media/download-url?path=<storage_path>` — obtain a 5-minute signed download URL.
+- `GET /v1/messages/attachments?message_id=<uuid>` — list message attachment metadata.
 
 Media files are stored privately. Storage paths are scoped to conversation and uploader. Signed URLs expire and are not permanent public links.
 
