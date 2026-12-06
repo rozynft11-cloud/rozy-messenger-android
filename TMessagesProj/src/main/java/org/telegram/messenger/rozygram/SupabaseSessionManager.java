@@ -20,6 +20,46 @@ public final class SupabaseSessionManager {
         void onError(String message, int statusCode);
     }
 
+    /**
+     * Starts phone-based registration/login by requesting a one-time SMS code.
+     */
+    public static void requestPhoneCode(String phoneE164, Callback callback) {
+        SupabaseAuthClient.requestPhoneCode(phoneE164, new SupabaseAuthClient.Callback() {
+            @Override
+            public void onSuccess(JSONObject response) {
+                deliverSuccess(callback, response);
+            }
+
+            @Override
+            public void onError(String message, int statusCode) {
+                deliverError(callback, message, statusCode);
+            }
+        });
+    }
+
+    /**
+     * Verifies the SMS code and securely stores the resulting session.
+     */
+    public static void verifyPhoneCode(Context context, String phoneE164, String code,
+                                       Callback callback) {
+        SupabaseAuthClient.verifyPhoneCode(phoneE164, code, new SupabaseAuthClient.Callback() {
+            @Override
+            public void onSuccess(JSONObject response) {
+                try {
+                    SupabaseSessionStore.saveSession(context, response);
+                    deliverSuccess(callback, response);
+                } catch (Exception e) {
+                    deliverError(callback, "Could not securely save the Rozygram session", 0);
+                }
+            }
+
+            @Override
+            public void onError(String message, int statusCode) {
+                deliverError(callback, message, statusCode);
+            }
+        });
+    }
+
     public static void signUp(Context context, String email, String password,
                               String displayName, Callback callback) {
         SupabaseAuthClient.signUp(email, password, displayName,
