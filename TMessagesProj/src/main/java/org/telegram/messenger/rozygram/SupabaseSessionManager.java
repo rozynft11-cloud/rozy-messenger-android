@@ -20,45 +20,6 @@ public final class SupabaseSessionManager {
         void onError(String message, int statusCode);
     }
 
-    /** Requests a passwordless email OTP. No session exists until the code is verified. */
-    public static void sendEmailOtp(String email, Callback callback) {
-        SupabaseAuthClient.sendEmailOtp(email, new SupabaseAuthClient.Callback() {
-            @Override
-            public void onSuccess(JSONObject response) {
-                deliverSuccess(callback, response);
-            }
-
-            @Override
-            public void onError(String message, int statusCode) {
-                deliverError(callback, message, statusCode);
-            }
-        });
-    }
-
-    /** Verifies an email OTP and stores the returned session using Android Keystore encryption. */
-    public static void verifyEmailOtp(Context context, String email, String token, Callback callback) {
-        SupabaseAuthClient.verifyEmailOtp(email, token, new SupabaseAuthClient.Callback() {
-            @Override
-            public void onSuccess(JSONObject response) {
-                try {
-                    if (!response.has("access_token") || !response.has("refresh_token")) {
-                        deliverError(callback, "Email code was accepted but no session was returned", 0);
-                        return;
-                    }
-                    SupabaseSessionStore.saveSession(context, response);
-                    deliverSuccess(callback, response);
-                } catch (Exception e) {
-                    deliverError(callback, "Could not securely save the session", 0);
-                }
-            }
-
-            @Override
-            public void onError(String message, int statusCode) {
-                deliverError(callback, message, statusCode);
-            }
-        });
-    }
-
     public static void signUp(Context context, String email, String password,
                               String displayName, Callback callback) {
         SupabaseAuthClient.signUp(email, password, displayName,
