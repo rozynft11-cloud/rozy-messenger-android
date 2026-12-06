@@ -216,7 +216,7 @@ public final class RozygramChatsFragment extends BaseFragment {
 
     private void addConversation(String title, String kind, String id) {
         TextView item = new TextView(context);
-        item.setText(title + "\\n" + kind + "  ·  " + id);
+        item.setText(title + "\n" + kind + "  ·  " + id);
         item.setTextColor(Color.rgb(35, 42, 58));
         item.setTextSize(16);
         item.setPadding(dp(16), dp(14), dp(16), dp(14));
@@ -392,7 +392,7 @@ public final class RozygramChatsFragment extends BaseFragment {
                             if (item == null) continue;
                             String sender = item.optString("sender_id");
                             text.append(sender.equals(userId) ? "Вы: " : "Пользователь: ")
-                                    .append(item.optString("body")).append("\\n\\n");
+                                    .append(item.optString("body")).append("\n\n");
                         }
                         target.setText(text.length() == 0 ? "Сообщений пока нет" : text.toString());
                         SupabaseMessagingClient.markConversationRead(
