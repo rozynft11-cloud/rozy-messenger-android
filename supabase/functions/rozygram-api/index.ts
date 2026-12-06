@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES, sanitizeMediaFileName } from "./media-policy.ts";
 import { sanitizeSearchTerm } from "./search-policy.ts";
 import { readJsonObject } from "./request-json.ts";
-import { validateMessagePayload } from "./message-policy.ts";
+import { isMessageUuid, validateMessageEditPayload, validateMessagePayload } from "./message-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -199,15 +199,17 @@ Deno.serve(async (req: Request) => {
     if (path === "/v1/messages/edit" && req.method === "POST") {
       const body = await readJsonObject(req);
       if (!body) return badRequest("A valid JSON object under 256 KB is required");
-      if (typeof body.message_id !== "string" || typeof body.body !== "string") return badRequest("message_id and body are required");
-      const { error } = await supabase.rpc("edit_own_message", { p_message_id: body.message_id, p_body: body.body });
+      const validation = validateMessageEditPayload(body);
+      if (!validation.ok) return badRequest(validation.error);
+      const { message_id, body: editedBody } = validation.value;
+      const { error } = await supabase.rpc("edit_own_message", { p_message_id: message_id, p_body: editedBody });
       if (error) return json({ error: error.message }, 400);
       return json({ updated: true });
     }
     if (path === "/v1/messages/delete" && req.method === "POST") {
       const body = await readJsonObject(req);
       if (!body) return badRequest("A valid JSON object under 256 KB is required");
-      if (typeof body.message_id !== "string") return badRequest("message_id is required");
+      if (!isMessageUuid(body.message_id)) return badRequest("message_id must be a valid UUID");
       const { error } = await supabase.rpc("soft_delete_own_message", { p_message_id: body.message_id });
       if (error) return json({ error: error.message }, 400);
       return json({ deleted: true });
@@ -215,7 +217,7 @@ Deno.serve(async (req: Request) => {
     if (path === "/v1/messages/read" && req.method === "POST") {
       const body = await readJsonObject(req);
       if (!body) return badRequest("A valid JSON object under 256 KB is required");
-      if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
+      if (!isMessageUuid(body.conversation_id)) return badRequest("conversation_id must be a valid UUID");
       const { error } = await supabase.rpc("mark_conversation_read", { p_conversation_id: body.conversation_id });
       if (error) return json({ error: error.message }, 400);
       return json({ read: true });
