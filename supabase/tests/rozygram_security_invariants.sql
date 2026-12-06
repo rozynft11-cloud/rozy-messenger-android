@@ -54,6 +54,10 @@ begin
     raise exception 'FAIL: server-managed field or reaction validation trigger is missing';
   end if;
 
+  if not exists(select 1 from pg_trigger where tgname='enforce_rozygram_storage_upload' and not tgisinternal) then
+    raise exception 'FAIL: secure storage upload trigger is missing';
+  end if;
+
   if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='messages_active_media_path_idx') then
