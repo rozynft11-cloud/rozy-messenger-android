@@ -129,6 +129,19 @@ public final class RozygramBackend {
                 accessToken, null, callback);
     }
 
+    public static void createDirectConversation(String accessToken, String peerUserId,
+                                                Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("peer_id", peerUserId);
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/rest/v1/rpc/create_direct_conversation",
+                accessToken, body, callback);
+    }
+
     public static void createConversation(String accessToken, String creatorId,
                                           String kind, String title, Callback callback) {
         JSONObject body = new JSONObject();
