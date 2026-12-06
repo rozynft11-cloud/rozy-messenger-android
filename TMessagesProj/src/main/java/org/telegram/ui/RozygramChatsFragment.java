@@ -19,7 +19,6 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.rozygram.SupabaseMessagingClient;
-import org.telegram.messenger.rozygram.SupabaseModerationClient;
 import org.telegram.messenger.rozygram.SupabaseProfileClient;
 import org.telegram.messenger.rozygram.SupabaseSessionManager;
 import org.telegram.messenger.rozygram.SupabaseSessionStore;
@@ -275,8 +274,8 @@ public final class RozygramChatsFragment extends BaseFragment {
             return;
         }
         status.setText("Загружаем список блокировок…");
-        SupabaseModerationClient.getBlockedUsers(userId, accessToken,
-                new SupabaseModerationClient.UsersCallback() {
+        SupabaseSessionManager.getBlockedUsers(context,
+                new SupabaseSessionManager.BlockListCallback() {
                     @Override
                     public void onSuccess(JSONArray users) {
                         if (users.length() == 0) {
@@ -304,11 +303,19 @@ public final class RozygramChatsFragment extends BaseFragment {
                                             .setMessage(blockedId)
                                             .setNegativeButton("Отмена", null)
                                             .setPositiveButton("Разблокировать", (confirm, which) ->
-                                                    SupabaseModerationClient.unblockUser(blockedId,
-                                                            accessToken, (success, message, statusCode) ->
-                                                                    status.setText(success
-                                                                            ? "Пользователь разблокирован"
-                                                                            : "Ошибка: " + message)))
+                                                    SupabaseSessionManager.unblockUser(context, blockedId,
+                                                            new SupabaseSessionManager.BlockListCallback() {
+                                                                @Override
+                                                                public void onSuccess(JSONArray result) {
+                                                                    status.setText("Пользователь разблокирован");
+                                                                    showBlockedUsers();
+                                                                }
+
+                                                                @Override
+                                                                public void onError(String message, int statusCode) {
+                                                                    status.setText("Ошибка: " + message);
+                                                                }
+                                                            }))
                                             .show();
                                 }).show();
                     }
@@ -374,11 +381,17 @@ public final class RozygramChatsFragment extends BaseFragment {
                                                                         .setMessage("Этот пользователь будет добавлен в ваш список блокировки.")
                                                                         .setNegativeButton("Отмена", null)
                                                                         .setPositiveButton("Заблокировать", (confirmDialog, which) ->
-                                                                                SupabaseModerationClient.blockUser(userId, peerId, accessToken,
-                                                                                        (success, message, statusCode) -> {
-                                                                                            status.setText(success
-                                                                                                    ? "Пользователь заблокирован"
-                                                                                                    : "Ошибка блокировки: " + message);
+                                                                                SupabaseSessionManager.blockUser(context, peerId,
+                                                                                        new SupabaseSessionManager.BlockListCallback() {
+                                                                                            @Override
+                                                                                            public void onSuccess(JSONArray result) {
+                                                                                                status.setText("Пользователь заблокирован");
+                                                                                            }
+
+                                                                                            @Override
+                                                                                            public void onError(String message, int statusCode) {
+                                                                                                status.setText("Ошибка блокировки: " + message);
+                                                                                            }
                                                                                         })).show();
                                                                 return;
                                                             }
