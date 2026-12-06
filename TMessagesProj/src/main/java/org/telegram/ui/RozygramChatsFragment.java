@@ -42,7 +42,7 @@ public final class RozygramChatsFragment extends BaseFragment {
     private String activeConversationId;
     private static final int REQUEST_ROZYGRAM_MEDIA = 7412;
     private TextView activeMessagesView;
-    private SupabaseRealtimeClient.Subscription realtimeSubscription;
+    private SupabaseRealtimeClient realtimeSubscription;
 
     @Override
     protected View createView(Context context) {
@@ -487,19 +487,23 @@ public final class RozygramChatsFragment extends BaseFragment {
         });
         refresh.setOnClickListener(v -> refreshMessages(conversationId, messages));
         refreshMessages(conversationId, messages);
-        realtimeSubscription = SupabaseRealtimeClient.subscribeToConversation(
-                conversationId, accessToken, new SupabaseRealtimeClient.Listener() {
+        realtimeSubscription = new SupabaseRealtimeClient();
+        realtimeSubscription.subscribe(conversationId, accessToken, new SupabaseRealtimeClient.Callback() {
                     @Override
                     public void onConnected() {
                         status.setText(title + " · онлайн-обновления включены");
                     }
                     @Override
-                    public void onMessageChanged(JSONObject event) {
+                    public void onChange(JSONObject event) {
                         refreshMessages(conversationId, messages);
                     }
                     @Override
                     public void onError(String message) {
                         status.setText(title + " · " + message + " (можно обновить вручную)");
+                    }
+                    @Override
+                    public void onClosed() {
+                        // The subscription is closed when the user leaves this conversation.
                     }
                 });
     }
