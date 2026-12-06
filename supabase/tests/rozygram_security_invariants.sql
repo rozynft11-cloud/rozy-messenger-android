@@ -28,6 +28,23 @@ begin
         or has_function_privilege('authenticated',p.oid,'EXECUTE'))
   ) then raise exception 'FAIL: a privileged SECURITY DEFINER function is still exposed in public'; end if;
 
+  if has_schema_privilege('anon','private','USAGE')
+     or has_schema_privilege('authenticated','private','USAGE') then
+    raise exception 'FAIL: private implementation schema is exposed to client roles';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='private' and p.prosecdef
+      and not coalesce(p.proconfig @> array['search_path=""'],false)
+  ) then raise exception 'FAIL: a private SECURITY DEFINER function lacks a fixed empty search_path'; end if;
+
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef
+      and not has_function_privilege('service_role',p.oid,'EXECUTE')
+  ) then raise exception 'FAIL: a service-only public SECURITY DEFINER function lost its service_role grant'; end if;
+
   if exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='private' and p.proname in (
