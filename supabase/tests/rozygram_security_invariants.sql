@@ -21,6 +21,41 @@ begin
     raise exception 'FAIL: expected profile content update privilege is missing';
   end if;
 
+  -- Client updates must be restricted to the exact editable columns. RLS row
+  -- predicates alone do not prevent privilege changes on the same row.
+  if has_column_privilege('authenticated','public.conversation_members','role','UPDATE')
+     or has_column_privilege('authenticated','public.conversation_members','conversation_id','UPDATE')
+     or has_column_privilege('authenticated','public.conversation_members','user_id','UPDATE')
+     or has_column_privilege('authenticated','public.conversation_members','joined_at','UPDATE') then
+    raise exception 'FAIL: clients can modify protected conversation membership fields';
+  end if;
+
+  if not has_column_privilege('authenticated','public.conversation_members','last_read_at','UPDATE') then
+    raise exception 'FAIL: expected read-cursor update privilege is missing';
+  end if;
+
+  if has_column_privilege('authenticated','public.conversations','id','UPDATE')
+     or has_column_privilege('authenticated','public.conversations','kind','UPDATE')
+     or has_column_privilege('authenticated','public.conversations','created_by','UPDATE') then
+    raise exception 'FAIL: clients can modify protected conversation identity fields';
+  end if;
+
+  if has_column_privilege('authenticated','public.messages','created_at','INSERT')
+     and not exists(select 1 from pg_trigger where tgname='messages_set_server_managed_fields' and not tgisinternal) then
+    raise exception 'FAIL: message creation timestamp is client-writable without its server trigger';
+  end if;
+
+  if has_column_privilege('authenticated','public.message_attachments','created_at','INSERT')
+     and not exists(select 1 from pg_trigger where tgname='attachments_set_server_managed_fields' and not tgisinternal) then
+    raise exception 'FAIL: attachment creation timestamp is client-writable without its server trigger';
+  end if;
+
+  if has_table_privilege('authenticated','public.messages','UPDATE')
+     or has_table_privilege('authenticated','public.message_attachments','UPDATE')
+     or has_table_privilege('authenticated','public.pinned_messages','UPDATE') then
+    raise exception 'FAIL: a direct update bypass is granted on protected content tables';
+  end if;
+
   if exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.prosecdef
@@ -138,6 +173,23 @@ begin
     where schemaname='storage' and tablename='objects' and cmd='UPDATE'
       and 'authenticated'=any(roles)
   ) then raise exception 'FAIL: authenticated users must not be able to replace existing media objects'; end if;
+
+  if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and cmd='INSERT' and 'authenticated'=any(roles)
+      and coalesce(with_check,'') like '%conversation_members%')
+     or not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and cmd='SELECT' and 'authenticated'=any(roles)
+      and coalesce(qual,'') like '%messages%')
+     or not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects'
+      and cmd='DELETE' and 'authenticated'=any(roles)) then
+    raise exception 'FAIL: scoped Rozygram media Storage policies are incomplete';
+  end if;
+
+  if has_function_privilege('authenticated','public.get_orphaned_rozygram_media(integer)','EXECUTE')
+     or not has_function_privilege('anon','public.get_orphaned_rozygram_media(integer)','EXECUTE')
+     or not has_function_privilege('service_role','public.get_orphaned_rozygram_media(integer)','EXECUTE') then
+    raise exception 'FAIL: orphan-media listing must be restricted to service_role';
+  end if;
 
   if not exists(select 1 from pg_indexes where schemaname='public' and indexname='profiles_username_lower_uidx')
      or not exists(select 1 from pg_indexes where schemaname='public' and indexname='conversation_settings_public_username_lower_uidx')
