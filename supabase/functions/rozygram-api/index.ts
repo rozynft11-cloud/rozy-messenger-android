@@ -254,6 +254,17 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ device: data }, 201);
     }
+
+    if (path === "/v1/devices" && req.method === "DELETE") {
+      const token = url.searchParams.get("token");
+      if (!token || token.length < 10 || token.length > 4096) {
+        return badRequest("A valid push token query parameter is required");
+      }
+      const { error } = await supabase.from("device_tokens")
+        .delete().eq("user_id", user.id).eq("token", token);
+      if (error) return json({ error: error.message }, 400);
+      return json({ removed: true });
+    }
     if (path === "/v1/presence" && req.method === "POST") {
       const { data, error } = await supabase.rpc("update_my_presence");
       if (error) return json({ error: error.message }, 400);
