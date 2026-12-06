@@ -102,6 +102,13 @@
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true"
         tools:replace="android:name,android:supportsRtl">
+        <service
+            android:name="org.telegram.messenger.rozygram.RozygramFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <activity
             android:name="org.telegram.messenger.rozygram.RozygramHomeActivity"
             android:theme="@style/Theme.TMessages.Start"
