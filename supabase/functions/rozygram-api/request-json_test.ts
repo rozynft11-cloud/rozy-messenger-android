@@ -32,7 +32,7 @@ Deno.test("rejects declared oversized body before parsing", async () => {
 });
 
 Deno.test("accepts a body exactly at the byte ceiling", async () => {
-  const padding = "x".repeat(262144 - 12);
+  const padding = "x".repeat(262144 - 8);
   const body = '{"v":"' + padding + '"}';
   if (new TextEncoder().encode(body).byteLength !== 262144) {
     throw new Error("Test payload is not exactly 256 KiB");
