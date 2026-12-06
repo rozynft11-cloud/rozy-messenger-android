@@ -195,57 +195,51 @@ public final class RozygramBackend {
                                         String bio, Callback callback) {
         JSONObject body = new JSONObject();
         try {
-            if (username != null) body.put("username", username);
-            if (displayName != null) body.put("display_name", displayName);
-            if (bio != null) body.put("bio", bio);
+            body.put("new_username", username);
+            body.put("new_display_name", displayName);
+            body.put("new_bio", bio);
         } catch (Exception e) {
             callback.onError(e);
             return;
         }
-        requestAsync("PATCH", "/rest/v1/profiles?id=eq." + encode(userId),
-                accessToken, body, callback);
+        requestAsync("POST", "/rest/v1/rpc/update_my_profile", accessToken, body, callback);
     }
 
     public static void markConversationRead(String accessToken, String conversationId,
                                             String userId, Callback callback) {
         JSONObject body = new JSONObject();
         try {
-            body.put("last_read_at", java.time.Instant.now().toString());
+            body.put("p_conversation_id", conversationId);
         } catch (Exception e) {
             callback.onError(e);
             return;
         }
-        requestAsync("PATCH", "/rest/v1/conversation_members?conversation_id=eq."
-                + encode(conversationId) + "&user_id=eq." + encode(userId),
-                accessToken, body, callback);
+        requestAsync("POST", "/rest/v1/rpc/mark_conversation_read", accessToken, body, callback);
     }
 
     public static void editOwnMessage(String accessToken, String messageId,
                                       String newText, Callback callback) {
         JSONObject body = new JSONObject();
         try {
-            body.put("body", newText);
-            body.put("edited_at", java.time.Instant.now().toString());
+            body.put("p_message_id", messageId);
+            body.put("p_body", newText);
         } catch (Exception e) {
             callback.onError(e);
             return;
         }
-        requestAsync("PATCH", "/rest/v1/messages?id=eq." + encode(messageId),
-                accessToken, body, callback);
+        requestAsync("POST", "/rest/v1/rpc/edit_own_message", accessToken, body, callback);
     }
 
     public static void softDeleteOwnMessage(String accessToken, String messageId,
                                             Callback callback) {
         JSONObject body = new JSONObject();
         try {
-            body.put("deleted_at", java.time.Instant.now().toString());
-            body.put("body", "");
+            body.put("p_message_id", messageId);
         } catch (Exception e) {
             callback.onError(e);
             return;
         }
-        requestAsync("PATCH", "/rest/v1/messages?id=eq." + encode(messageId),
-                accessToken, body, callback);
+        requestAsync("POST", "/rest/v1/rpc/soft_delete_own_message", accessToken, body, callback);
     }
 
     private static void requestAsync(String method, String path, String accessToken,
