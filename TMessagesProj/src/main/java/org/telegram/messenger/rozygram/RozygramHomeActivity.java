@@ -1,0 +1,367 @@
+package org.telegram.messenger.rozygram;
+
+import android.app.Activity;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * First-party Rozygram entry screen. Uses Supabase Auth and Rozygram's own
+ * conversations/messages tables; it does not open Telegram's login or dialogs.
+ */
+public class RozygramHomeActivity extends Activity {
+    private LinearLayout root;
+    private TextView status;
+    private JSONObject session;
+    private String userId;
+    private String accessToken;
+    private String activeConversationId;
+    private String activeConversationTitle;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(0xFF111827);
+        getWindow().setNavigationBarColor(0xFF111827);
+        buildBase();
+        status.setText("Подключаем Rozygram…");
+        restoreSession();
+    }
+
+    private void buildBase() {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(14), dp(16), dp(12));
+        root.setBackgroundColor(0xFF101827);
+        setContentView(root);
+        TextView title = new TextView(this);
+        title.setText("rozygram");
+        title.setTextColor(0xFFFFFFFF);
+        title.setTextSize(28);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(title, matchWrap());
+        status = new TextView(this);
+        status.setTextColor(0xFFCBD5E1);
+        status.setTextSize(14);
+        status.setPadding(0, dp(8), 0, dp(8));
+        root.addView(status, matchWrap());
+    }
+
+    private void restoreSession() {
+        SupabaseSessionManager.restoreSession(this, new SupabaseSessionManager.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                try {
+                    session = SupabaseSessionStore.loadSession(RozygramHomeActivity.this);
+                    if (session == null) { showLogin(); return; }
+                    JSONObject user = session.optJSONObject("user");
+                    userId = user == null ? "" : user.optString("id", "");
+                    accessToken = session.optString("access_token", "");
+                    if (userId.isEmpty() || accessToken.isEmpty()) { showLogin(); return; }
+                    showChats();
+                } catch (Exception e) { showLogin(); }
+            }
+            @Override public void onError(String message, int code) {
+                try {
+                    session = SupabaseSessionStore.loadSession(RozygramHomeActivity.this);
+                    if (session != null && !session.optString("access_token").isEmpty()
+                            && code != 400 && code != 401) {
+                        JSONObject user = session.optJSONObject("user");
+                        userId = user == null ? "" : user.optString("id", "");
+                        accessToken = session.optString("access_token", "");
+                        if (!userId.isEmpty() && !accessToken.isEmpty()) { showChats(); return; }
+                    }
+                } catch (Exception ignored) {}
+                showLogin();
+            }
+        });
+    }
+
+    private void showLogin() {
+        root.removeViews(2, Math.max(0, root.getChildCount() - 2));
+        status.setText("Вход по номеру телефона");
+        EditText phone = new EditText(this);
+        phone.setSingleLine(true);
+        phone.setInputType(InputType.TYPE_CLASS_PHONE);
+        phone.setHint("+31612345678");
+        styleInput(phone);
+        root.addView(phone, matchWrap());
+        Button sendCode = button("Получить SMS-код");
+        root.addView(sendCode, matchWrap());
+        EditText code = new EditText(this);
+        code.setSingleLine(true);
+        code.setInputType(InputType.TYPE_CLASS_NUMBER);
+        code.setHint("Код из SMS");
+        styleInput(code);
+        code.setVisibility(View.GONE);
+        root.addView(code, matchWrap());
+        Button verify = button("Подтвердить номер");
+        verify.setVisibility(View.GONE);
+        root.addView(verify, matchWrap());
+
+        sendCode.setOnClickListener(v -> {
+            String number = phone.getText().toString().trim();
+            status.setText("Отправляем SMS…");
+            sendCode.setEnabled(false);
+            SupabaseSessionManager.requestPhoneCode(number, new SupabaseSessionManager.Callback() {
+                @Override public void onSuccess(JSONObject response) {
+                    status.setText("Код отправлен на " + number);
+                    code.setVisibility(View.VISIBLE);
+                    verify.setVisibility(View.VISIBLE);
+                    sendCode.setEnabled(true);
+                    code.requestFocus();
+                }
+                @Override public void onError(String message, int codeStatus) {
+                    status.setText("Не удалось отправить SMS");
+                    sendCode.setEnabled(true);
+                    toast(message);
+                }
+            });
+        });
+
+        verify.setOnClickListener(v -> {
+            String number = phone.getText().toString().trim();
+            String sms = code.getText().toString().trim();
+            status.setText("Проверяем код…");
+            verify.setEnabled(false);
+            SupabaseSessionManager.verifyPhoneCode(this, number, sms,
+                    new SupabaseSessionManager.Callback() {
+                @Override public void onSuccess(JSONObject response) {
+                    verify.setEnabled(true);
+                    try {
+                        session = SupabaseSessionStore.loadSession(RozygramHomeActivity.this);
+                        JSONObject user = session == null ? null : session.optJSONObject("user");
+                        userId = user == null ? "" : user.optString("id", "");
+                        accessToken = session == null ? "" : session.optString("access_token", "");
+                        if (userId.isEmpty() || accessToken.isEmpty()) {
+                            status.setText("Сессия не получена");
+                            return;
+                        }
+                        showChats();
+                    } catch (Exception e) {
+                        status.setText("Не удалось открыть сессию");
+                    }
+                }
+                @Override public void onError(String message, int codeStatus) {
+                    verify.setEnabled(true);
+                    status.setText("Проверка не прошла");
+                    toast(message);
+                }
+            });
+        });
+    }
+
+    private void showChats() {
+        activeConversationId = null;
+        root.removeViews(2, Math.max(0, root.getChildCount() - 2));
+        status.setText("Ваши чаты Rozygram");
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        Button refresh = button("Обновить");
+        Button signOut = button("Выйти");
+        actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(46), 1));
+        actions.addView(signOut, new LinearLayout.LayoutParams(0, dp(46), 1));
+        root.addView(actions, matchWrap());
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setHint("Найти пользователя по имени или @username");
+        styleInput(search);
+        root.addView(search, matchWrap());
+        Button find = button("Найти пользователя");
+        root.addView(find, matchWrap());
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        refresh.setOnClickListener(v -> loadChats(list));
+        signOut.setOnClickListener(v -> {
+            SupabaseSessionManager.signOut(this, new SupabaseSessionManager.Callback() {
+                @Override public void onSuccess(JSONObject response) { showLogin(); }
+                @Override public void onError(String message, int code) { showLogin(); }
+            });
+        });
+        find.setOnClickListener(v -> {
+            status.setText("Ищем пользователей…");
+            SupabaseMessagingClient.searchUsers(search.getText().toString(), accessToken,
+                    new SupabaseMessagingClient.Callback() {
+                @Override public void onSuccess(JSONArray data) {
+                    list.removeAllViews();
+                    status.setText("Результаты поиска: " + data.length());
+                    for (int i = 0; i < data.length(); i++) {
+                        JSONObject person = data.optJSONObject(i);
+                        if (person == null) continue;
+                        String peerId = person.optString("id");
+                        String name = person.optString("display_name", person.optString("username", "Пользователь"));
+                        String username = person.optString("username", "");
+                        Button row = button(name + (username.isEmpty() ? "" : "  @" + username));
+                        list.addView(row, matchWrap());
+                        row.setOnClickListener(view -> createDirect(peerId, name));
+                    }
+                }
+                @Override public void onError(String message, int code) {
+                    status.setText("Поиск не выполнен");
+                    toast(message);
+                }
+            });
+        });
+        loadChats(list);
+    }
+
+    private void loadChats(LinearLayout list) {
+        status.setText("Загружаем чаты…");
+        SupabaseMessagingClient.getMyConversations(userId, accessToken,
+                new SupabaseMessagingClient.Callback() {
+            @Override public void onSuccess(JSONArray data) {
+                list.removeAllViews();
+                status.setText("Чатов: " + data.length());
+                for (int i = 0; i < data.length(); i++) {
+                    JSONObject rowData = data.optJSONObject(i);
+                    if (rowData == null) continue;
+                    JSONObject conversation = rowData.optJSONObject("conversation");
+                    if (conversation == null) continue;
+                    String id = conversation.optString("id");
+                    String kind = conversation.optString("kind", "direct");
+                    String title = conversation.optString("title");
+                    if (title.isEmpty()) title = "Личный чат";
+                    Button row = button((kind.equals("group") ? "Группа · " : "") + title);
+                    list.addView(row, matchWrap());
+                    row.setOnClickListener(v -> openConversation(id, title));
+                }
+            }
+            @Override public void onError(String message, int code) {
+                status.setText("Не удалось загрузить чаты");
+                toast(message);
+            }
+        });
+    }
+
+    private void createDirect(String peerId, String name) {
+        status.setText("Создаём личный чат…");
+        SupabaseMessagingClient.createConversation("direct", "",
+                new String[]{userId, peerId}, accessToken,
+                new SupabaseMessagingClient.IdCallback() {
+            @Override public void onSuccess(String id) { openConversation(id, name); }
+            @Override public void onError(String message, int code) { toast(message); }
+        });
+    }
+
+    private void openConversation(String id, String title) {
+        activeConversationId = id;
+        activeConversationTitle = title;
+        root.removeViews(2, Math.max(0, root.getChildCount() - 2));
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        Button back = button("← Чаты");
+        TextView heading = new TextView(this);
+        heading.setText(title);
+        heading.setTextColor(0xFFFFFFFF);
+        heading.setTextSize(18);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        header.addView(back, new LinearLayout.LayoutParams(dp(110), dp(48)));
+        header.addView(heading, new LinearLayout.LayoutParams(0, dp(48), 1));
+        root.addView(header, matchWrap());
+        back.setOnClickListener(v -> showChats());
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout messages = new LinearLayout(this);
+        messages.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(messages);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout composer = new LinearLayout(this);
+        composer.setOrientation(LinearLayout.HORIZONTAL);
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Сообщение…");
+        styleInput(input);
+        Button send = button("➤");
+        composer.addView(input, new LinearLayout.LayoutParams(0, dp(52), 1));
+        composer.addView(send, new LinearLayout.LayoutParams(dp(64), dp(52)));
+        root.addView(composer, matchWrap());
+        loadMessages(id, messages);
+        send.setOnClickListener(v -> {
+            String text = input.getText().toString().trim();
+            if (text.isEmpty()) return;
+            send.setEnabled(false);
+            SupabaseMessagingClient.sendTextMessage(id, userId, text, accessToken,
+                    new SupabaseMessagingClient.Callback() {
+                @Override public void onSuccess(JSONArray data) {
+                    input.setText("");
+                    send.setEnabled(true);
+                    loadMessages(id, messages);
+                }
+                @Override public void onError(String message, int code) {
+                    send.setEnabled(true);
+                    toast(message);
+                }
+            });
+        });
+    }
+
+    private void loadMessages(String id, LinearLayout messages) {
+        status.setText(activeConversationTitle);
+        SupabaseMessagingClient.getMessages(id, accessToken, 100,
+                new SupabaseMessagingClient.Callback() {
+            @Override public void onSuccess(JSONArray data) {
+                messages.removeAllViews();
+                for (int i = data.length() - 1; i >= 0; i--) {
+                    JSONObject message = data.optJSONObject(i);
+                    if (message == null) continue;
+                    String sender = message.optString("sender_id");
+                    String body = message.optString("body");
+                    TextView bubble = new TextView(RozygramHomeActivity.this);
+                    bubble.setText((sender.equals(userId) ? "Вы: " : "") + body);
+                    bubble.setTextColor(0xFFFFFFFF);
+                    bubble.setTextSize(15);
+                    bubble.setPadding(dp(12), dp(10), dp(12), dp(10));
+                    bubble.setBackgroundColor(sender.equals(userId) ? 0xFF245B80 : 0xFF263449);
+                    LinearLayout.LayoutParams lp = matchWrap();
+                    lp.setMargins(0, dp(3), 0, dp(3));
+                    messages.addView(bubble, lp);
+                }
+                SupabaseMessagingClient.markConversationRead(id, userId, accessToken,
+                        new SupabaseMessagingClient.Callback() {
+                    @Override public void onSuccess(JSONArray ignored) {}
+                    @Override public void onError(String message, int code) {}
+                });
+            }
+            @Override public void onError(String message, int code) { toast(message); }
+        });
+    }
+
+    private Button button(String text) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextColor(0xFFFFFFFF);
+        b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF25638A));
+        return b;
+    }
+
+    private void styleInput(EditText input) {
+        input.setTextColor(0xFFFFFFFF);
+        input.setHintTextColor(0xFF94A3B8);
+        input.setPadding(dp(12), dp(8), dp(12), dp(8));
+        input.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF5C718A));
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(-1, -2);
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message == null ? "Ошибка" : message, Toast.LENGTH_LONG).show();
+    }
+}
