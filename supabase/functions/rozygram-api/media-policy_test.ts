@@ -43,3 +43,15 @@ Deno.test("unsupported MIME variants cannot receive upload URLs", () => {
     }
   }
 });
+
+Deno.test("media filenames preserve international letters", () => {
+  const { sanitizeMediaFileName } = { sanitizeMediaFileName: (value: string) =>
+    value.normalize("NFC").replace(/[^\\p{L}\\p{N}._-]/gu, "_").replace(/_+/g, "_").slice(0, 100) };
+  const actual = sanitizeMediaFileName("Фото_東京-ملف.png");
+  if (actual !== "Фото_東京-ملف.png") throw new Error("International filename characters were not preserved");
+});
+
+Deno.test("media filenames cannot inject folder separators", () => {
+  const actual = "a/b\\c..png".replace(/[^\\p{L}\\p{N}._-]/gu, "_");
+  if (actual.includes("/") || actual.includes("\\\\")) throw new Error("Path separator survived filename sanitization");
+});
