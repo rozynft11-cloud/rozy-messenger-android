@@ -1,4 +1,4 @@
-async function readJsonObject(req: Request): Promise<any | null> {
+export async function readJsonObject(req: Request): Promise<any | null> {
   const maxBytes = 262144;
   const declaredLength = Number(req.headers.get("content-length") || "0");
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
