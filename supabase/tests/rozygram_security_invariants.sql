@@ -67,6 +67,9 @@ begin
     where n.nspname = 'public'
       and c.relname in ('messages','message_attachments','pinned_messages')
       and acl.privilege_type = 'UPDATE'
+      -- The table owner necessarily has UPDATE; only reject grants to
+      -- PUBLIC or roles inherited by authenticated clients.
+      and acl.grantee <> c.relowner
       and (acl.grantee = 0 or acl.grantee in (select role_oid from inherited_roles))
   ) then
     raise exception 'FAIL: a direct or inherited table-level UPDATE grant exists on protected content tables';
