@@ -15,6 +15,13 @@
         android:roundIcon="@drawable/ic_rozygram"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
+        <service
+            android:name="com.rozy.messenger.RozygramFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <activity
             android:name="com.rozy.messenger.RozygramHomeActivity"
             android:exported="true"
