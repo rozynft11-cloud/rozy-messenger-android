@@ -213,7 +213,7 @@ Deno.serve(async (req: Request) => {
         return badRequest("conversation_id, file_name and mime_type are required");
       }
       const size = Number(body.size_bytes);
-      if (!Number.isSafeInteger(size) || size < 1 || size > 104857600) return badRequest("File size must be between 1 byte and 100 MB");
+      if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("File size must be between 1 byte and 100 MB");
       const allowedMime = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|wav|webm)|application\/(pdf|zip|octet-stream)|text\/plain)$/i;
       if (!allowedMime.test(body.mime_type)) return badRequest("Unsupported file type");
       const { data: membership, error: membershipError } = await supabase.from("conversation_members")
@@ -239,7 +239,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Message not found or not owned by current user in this conversation" }, 403);
       }
       const size = Number(body.size_bytes);
-      if (!Number.isSafeInteger(size) || size < 1 || size > 104857600) return badRequest("Invalid file size");
+      if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("Invalid file size");
       const { data, error } = await supabase.from("message_attachments").insert({
         message_id: body.message_id, uploaded_by: user.id, storage_path: body.path,
         file_name: body.file_name.slice(0, 255), mime_type: body.mime_type.slice(0, 120), size_bytes: size,
