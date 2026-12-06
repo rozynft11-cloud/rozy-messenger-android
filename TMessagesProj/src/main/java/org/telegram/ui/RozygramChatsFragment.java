@@ -66,6 +66,10 @@ public final class RozygramChatsFragment extends BaseFragment {
         create.setText("Новый чат");
         create.setOnClickListener(v -> showCreateConversation());
         actions.addView(create, new LinearLayout.LayoutParams(0, dp(48), 1));
+        Button blocked = new Button(context);
+        blocked.setText("Блокировки");
+        blocked.setOnClickListener(v -> showBlockedUsers());
+        actions.addView(blocked, new LinearLayout.LayoutParams(0, dp(48), 1));
         root.addView(actions, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView scroll = new ScrollView(context);
@@ -237,6 +241,57 @@ public final class RozygramChatsFragment extends BaseFragment {
         item.setTextSize(15);
         item.setPadding(dp(12), dp(14), dp(12), dp(14));
         content.addView(item, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void showBlockedUsers() {
+        if (accessToken == null || accessToken.isEmpty()) {
+            status.setText("Сначала войдите в Rozygram");
+            return;
+        }
+        status.setText("Загружаем список блокировок…");
+        SupabaseModerationClient.getBlockedUsers(accessToken,
+                new SupabaseModerationClient.UsersCallback() {
+                    @Override
+                    public void onSuccess(JSONArray users) {
+                        if (users.length() == 0) {
+                            new AlertDialog.Builder(context)
+                                    .setTitle("Блокировки")
+                                    .setMessage("В вашем списке пока никого нет")
+                                    .setPositiveButton("Закрыть", null)
+                                    .show();
+                            return;
+                        }
+                        String[] entries = new String[users.length()];
+                        for (int i = 0; i < users.length(); i++) {
+                            JSONObject item = users.optJSONObject(i);
+                            entries[i] = item == null ? "Пользователь"
+                                    : item.optString("blocked_id");
+                        }
+                        new AlertDialog.Builder(context)
+                                .setTitle("Заблокированные пользователи")
+                                .setItems(entries, (dialog, index) -> {
+                                    JSONObject item = users.optJSONObject(index);
+                                    if (item == null) return;
+                                    String blockedId = item.optString("blocked_id");
+                                    new AlertDialog.Builder(context)
+                                            .setTitle("Разблокировать пользователя?")
+                                            .setMessage(blockedId)
+                                            .setNegativeButton("Отмена", null)
+                                            .setPositiveButton("Разблокировать", (confirm, which) ->
+                                                    SupabaseModerationClient.unblockUser(blockedId,
+                                                            accessToken, (success, message, statusCode) ->
+                                                                    status.setText(success
+                                                                            ? "Пользователь разблокирован"
+                                                                            : "Ошибка: " + message)))
+                                            .show();
+                                }).show();
+                    }
+
+                    @Override
+                    public void onError(String message, int statusCode) {
+                        status.setText("Не удалось загрузить блокировки: " + message);
+                    }
+                });
     }
 
     private void showCreateConversation() {
