@@ -240,18 +240,13 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  const { count: failedCount } = await supabase
-    .from("notification_outbox")
-    .select("id", { count: "exact", head: true })
-    .not("failed_at", "is", null);
-
-  const terminalFailures = failedCount || 0;
+  // The outbox is intentionally in the private schema and is not exposed
+  // through PostgREST. Report only counters returned by the worker itself.
   return json({
     ok: true,
     claimed: jobs.length,
     delivered,
     retry_scheduled: retried,
     stale_claims: staleClaims,
-    terminal_failures_total: terminalFailures,
   });
 });
