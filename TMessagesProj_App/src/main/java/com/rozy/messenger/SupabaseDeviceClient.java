@@ -56,7 +56,6 @@ public final class SupabaseDeviceClient {
 
         JSONObject body = new JSONObject();
         try {
-            body.put("user_id", userId);
             body.put("token", token);
             body.put("platform", "android");
         } catch (Exception e) {
@@ -64,8 +63,8 @@ public final class SupabaseDeviceClient {
             return;
         }
 
-        request("POST", "/rest/v1/device_tokens?on_conflict=token", body,
-                accessToken, true, callback);
+        request("POST", "/functions/v1/rozygram-api/v1/devices", body,
+                accessToken, false, callback);
     }
 
     /** Removes this device token on sign-out; the server enforces ownership through RLS. */
@@ -82,7 +81,7 @@ public final class SupabaseDeviceClient {
         }
         try {
             String encoded = URLEncoder.encode(token, "UTF-8");
-            request("DELETE", "/rest/v1/device_tokens?token=eq." + encoded,
+            request("DELETE", "/functions/v1/rozygram-api/v1/devices?token=" + encoded,
                     null, accessToken, false, callback);
         } catch (Exception e) {
             deliverError(callback, "Could not prepare device removal", 0);
