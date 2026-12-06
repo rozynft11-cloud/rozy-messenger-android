@@ -166,6 +166,7 @@ public final class SupabaseStorageClient {
         if ("image/webp".equals(type)) return "webp";
         if ("image/gif".equals(type)) return "gif";
         if ("video/mp4".equals(type)) return "mp4";
+        if ("video/webm".equals(type)) return "webm";
         if ("audio/mp4".equals(type)) return "m4a";
         if ("audio/mpeg".equals(type)) return "mp3";
         if ("audio/ogg".equals(type)) return "ogg";
@@ -173,6 +174,7 @@ public final class SupabaseStorageClient {
         if ("application/pdf".equals(type)) return "pdf";
         if ("text/plain".equals(type)) return "txt";
         if ("application/zip".equals(type) || "application/x-zip-compressed".equals(type)) return "zip";
+        if ("application/octet-stream".equals(type)) return "bin";
         if ("application/msword".equals(type)) return "doc";
         if ("application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(type)) return "docx";
         if ("application/vnd.ms-excel".equals(type)) return "xls";
