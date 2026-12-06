@@ -21,7 +21,29 @@ Deno.serve(async (req: Request) => {
   const rawPath = url.pathname.startsWith("/rozygram-api/") ? url.pathname.slice("/rozygram-api".length) : url.pathname;
   const path = rawPath.endsWith("/") ? rawPath.slice(0, -1) : rawPath;
   if (path === "/health" && req.method === "GET") {
-    return json({ service: "Rozygram API", status: "online", api_version: "v1" });
+    const healthUrl = Deno.env.get("SUPABASE_URL") || "";
+    const healthServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!healthUrl || !healthServiceKey) {
+      return json({ service: "Rozygram API", status: "degraded", database: "unknown", api_version: "v1" }, 503);
+    }
+    try {
+      const healthClient = createClient(healthUrl, healthServiceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { error: databaseError } = await healthClient.from("profiles").select("id").limit(1);
+      if (databaseError) {
+        return json({ service: "Rozygram API", status: "degraded", database: "unavailable", api_version: "v1" }, 503);
+      }
+      return json({
+        service: "Rozygram API",
+        status: "online",
+        database: "online",
+        push_provider_configured: Boolean(Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON")),
+        api_version: "v1",
+      });
+    } catch {
+      return json({ service: "Rozygram API", status: "degraded", database: "unavailable", api_version: "v1" }, 503);
+    }
   }
 
   const authorization = req.headers.get("Authorization");
