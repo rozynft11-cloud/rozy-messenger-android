@@ -13,6 +13,10 @@ This backend belongs to the existing Rozygram Android repository. It is not a se
 
 The database has profiles, conversations (direct/group/channel), members, messages, device tokens, user blocks, reactions, attachment metadata, pinned messages, channel settings and a private push-notification outbox populated by a database trigger. RLS is enabled on all application tables. Realtime publication includes conversations, memberships, messages and reactions.
 
+## Migration source-of-truth status
+
+The live database currently reports 58 applied migration versions. The repository currently contains source files for 34 migration versions; 26 older applied versions do not yet have matching SQL files in this repository. The migration filenames for the SQL files that are present have been aligned to their applied database versions. Until the missing historical migrations are reconstructed and committed, do not run `supabase db reset` against this project or assume a fresh empty project can be provisioned from this directory alone. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
+
 ## API v1
 
 The Edge Function gateway allows the health route to be called without a JWT. Every application route independently validates the caller's Supabase access token using Auth and then relies on database RLS.
