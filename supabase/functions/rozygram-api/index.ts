@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES } from "./media-policy.ts";
+import { sanitizeSearchTerm } from "./search-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -221,7 +222,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/search" && req.method === "GET") {
-      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^\p{L}\p{N}_ ]/gu, "").slice(0, 30);
+      const term = sanitizeSearchTerm(url.searchParams.get("q") ?? "", 30);
       if (term.length < 2) return badRequest("Search query must contain at least 2 characters");
       const { data, error } = await supabase.from("profiles")
         .select("id, username, display_name, avatar_url, bio")
@@ -441,7 +442,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (path === "/v1/channels/search" && req.method === "GET") {
-      const term = (url.searchParams.get("q") ?? "").trim().replace(/[^\p{L}\p{N}_ ]/gu, "").slice(0, 32);
+      const term = sanitizeSearchTerm(url.searchParams.get("q") ?? "", 32);
       if (term.length < 2) return badRequest("Search query must contain at least 2 characters");
       const { data, error } = await supabase.from("conversation_settings")
         .select("conversation_id,description,public_username,conversations!inner(id,title,kind)")
