@@ -1,6 +1,7 @@
 package org.telegram.messenger.rozygram;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
@@ -167,8 +168,10 @@ public class RozygramHomeActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         Button refresh = button("Обновить");
+        Button profile = button("Профиль");
         Button signOut = button("Выйти");
         actions.addView(refresh, new LinearLayout.LayoutParams(0, dp(46), 1));
+        actions.addView(profile, new LinearLayout.LayoutParams(0, dp(46), 1));
         actions.addView(signOut, new LinearLayout.LayoutParams(0, dp(46), 1));
         root.addView(actions, matchWrap());
         EditText search = new EditText(this);
@@ -184,6 +187,7 @@ public class RozygramHomeActivity extends Activity {
         scroll.addView(list);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         refresh.setOnClickListener(v -> loadChats(list));
+        profile.setOnClickListener(v -> editProfile());
         signOut.setOnClickListener(v -> {
             SupabaseSessionManager.signOut(this, new SupabaseSessionManager.Callback() {
                 @Override public void onSuccess(JSONObject response) { showLogin(); }
@@ -215,6 +219,52 @@ public class RozygramHomeActivity extends Activity {
             });
         });
         loadChats(list);
+    }
+
+    private void editProfile() {
+        SupabaseMessagingClient.getMyProfile(userId, accessToken,
+                new SupabaseMessagingClient.Callback() {
+            @Override public void onSuccess(JSONArray data) {
+                JSONObject current = data.optJSONObject(0);
+                if (current == null) { toast("Профиль не найден"); return; }
+                LinearLayout form = new LinearLayout(RozygramHomeActivity.this);
+                form.setOrientation(LinearLayout.VERTICAL);
+                form.setPadding(dp(18), dp(8), dp(18), 0);
+                EditText username = new EditText(RozygramHomeActivity.this);
+                username.setSingleLine(true);
+                username.setHint("username");
+                username.setText(current.optString("username", ""));
+                EditText displayName = new EditText(RozygramHomeActivity.this);
+                displayName.setSingleLine(true);
+                displayName.setHint("Имя");
+                displayName.setText(current.optString("display_name", ""));
+                EditText bio = new EditText(RozygramHomeActivity.this);
+                bio.setHint("О себе");
+                bio.setText(current.optString("bio", ""));
+                form.addView(username, matchWrap());
+                form.addView(displayName, matchWrap());
+                form.addView(bio, matchWrap());
+                new AlertDialog.Builder(RozygramHomeActivity.this)
+                        .setTitle("Профиль Rozygram")
+                        .setView(form)
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Сохранить", (dialog, which) -> {
+                            SupabaseMessagingClient.updateMyProfile(
+                                    username.getText().toString().trim(),
+                                    displayName.getText().toString().trim(),
+                                    bio.getText().toString().trim(),
+                                    accessToken,
+                                    new SupabaseMessagingClient.Callback() {
+                                @Override public void onSuccess(JSONArray ignored) {
+                                    status.setText("Профиль обновлён");
+                                    toast("Сохранено");
+                                }
+                                @Override public void onError(String message, int code) { toast(message); }
+                            });
+                        }).show();
+            }
+            @Override public void onError(String message, int code) { toast(message); }
+        });
     }
 
     private void loadChats(LinearLayout list) {
