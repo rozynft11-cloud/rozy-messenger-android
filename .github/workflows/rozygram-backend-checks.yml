@@ -49,7 +49,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-          psql "$(supabase db url --local)" -v ON_ERROR_STOP=1 -f supabase/tests/rozygram_security_invariants.sql
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 -f supabase/tests/rozygram_security_invariants.sql
       - name: Stop local Supabase stack
         if: always()
         run: supabase stop --no-backup
