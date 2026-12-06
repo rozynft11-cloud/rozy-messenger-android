@@ -88,6 +88,92 @@ public final class RozygramBackend {
                 accessToken, null, callback);
     }
 
+    public static void createConversation(String accessToken, String creatorId,
+                                          String kind, String title, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("created_by", creatorId);
+            body.put("kind", kind);
+            if (title != null && !title.isEmpty()) body.put("title", title);
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/rest/v1/conversations?select=*", accessToken, body, callback);
+    }
+
+    public static void addConversationMember(String accessToken, String conversationId,
+                                             String userId, String role, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("conversation_id", conversationId);
+            body.put("user_id", userId);
+            body.put("role", role == null ? "member" : role);
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/rest/v1/conversation_members", accessToken, body, callback);
+    }
+
+    public static void updateOwnProfile(String accessToken, String userId,
+                                        String username, String displayName,
+                                        String bio, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            if (username != null) body.put("username", username);
+            if (displayName != null) body.put("display_name", displayName);
+            if (bio != null) body.put("bio", bio);
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("PATCH", "/rest/v1/profiles?id=eq." + encode(userId),
+                accessToken, body, callback);
+    }
+
+    public static void markConversationRead(String accessToken, String conversationId,
+                                            String userId, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("last_read_at", java.time.Instant.now().toString());
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("PATCH", "/rest/v1/conversation_members?conversation_id=eq."
+                + encode(conversationId) + "&user_id=eq." + encode(userId),
+                accessToken, body, callback);
+    }
+
+    public static void editOwnMessage(String accessToken, String messageId,
+                                      String newText, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("body", newText);
+            body.put("edited_at", java.time.Instant.now().toString());
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("PATCH", "/rest/v1/messages?id=eq." + encode(messageId),
+                accessToken, body, callback);
+    }
+
+    public static void softDeleteOwnMessage(String accessToken, String messageId,
+                                            Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("deleted_at", java.time.Instant.now().toString());
+            body.put("body", "");
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("PATCH", "/rest/v1/messages?id=eq." + encode(messageId),
+                accessToken, body, callback);
+    }
+
     private static void requestAsync(String method, String path, String accessToken,
                                      JSONObject body, Callback callback) {
         IO.execute(() -> {
