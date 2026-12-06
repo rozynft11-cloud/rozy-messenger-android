@@ -161,7 +161,9 @@ Deno.serve(async (req: Request) => {
 
   const firebaseJson = Deno.env.get("FIREBASE_SERVICE_ACCOUNT_JSON") || "";
   if (!firebaseJson) {
-    return json({ error: "Push provider is not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON." }, 503);
+    // Keep the scheduled worker healthy while push delivery awaits Firebase setup.
+    // No jobs are claimed until a provider is configured, so queued notifications remain safe.
+    return json({ ok: true, waiting_for_provider_configuration: true, claimed: 0 });
   }
 
   let account: FirebaseServiceAccount;
