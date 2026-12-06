@@ -221,7 +221,6 @@ public final class RozygramChatsFragment extends BaseFragment {
                                                         new SupabaseMessagingClient.IdCallback() {
                                                             @Override
                                                             public void onSuccess(String conversationId) {
-                                                                loadConversations();
                                                                 openConversation(conversationId,
                                                                         peerName.isEmpty() ? "Личный чат" : peerName);
                                                             }
@@ -250,6 +249,9 @@ public final class RozygramChatsFragment extends BaseFragment {
         back.setText("← Все чаты");
         back.setOnClickListener(v -> loadConversations());
         content.addView(back, new LinearLayout.LayoutParams(-1, -2));
+        Button refresh = new Button(context);
+        refresh.setText("Обновить сообщения");
+        content.addView(refresh, new LinearLayout.LayoutParams(-1, -2));
         TextView messages = new TextView(context);
         messages.setText("Загружаем сообщения…");
         messages.setTextColor(Color.rgb(45, 55, 70));
@@ -288,6 +290,7 @@ public final class RozygramChatsFragment extends BaseFragment {
                         }
                     });
         });
+        refresh.setOnClickListener(v -> refreshMessages(conversationId, messages));
         refreshMessages(conversationId, messages);
     }
 
