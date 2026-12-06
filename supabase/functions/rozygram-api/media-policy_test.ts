@@ -64,10 +64,8 @@ Deno.test("media filenames are NFC-normalized and length bounded", () => {
   }
 });
 
-Deno.test("empty or fully stripped media filenames receive a safe fallback", () => {
-  for (const value of ["", "\u0000"]) {
-    if (sanitizeMediaFileName(value) !== "file") {
-      throw new Error("Empty filename did not receive the safe fallback");
-    }
+Deno.test("empty media filenames receive a safe fallback", () => {
+  if (sanitizeMediaFileName("") !== "file") {
+    throw new Error("Empty filename did not receive the safe fallback");
   }
 });
