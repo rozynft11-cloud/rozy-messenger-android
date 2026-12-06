@@ -60,3 +60,13 @@ Media files are stored privately (50 MB per file). Storage paths are scoped to c
 This is a live Rozygram backend foundation, not yet a complete production replacement for Telegram. The Android app still contains Telegram networking and has not been migrated to these endpoints. Still required: configure and test an SMS OTP provider (current project logs show `phone_provider_disabled`), integrate Supabase Auth in the existing Android app, implement a push worker using real FCM/APNs credentials, wire client-side realtime subscriptions, migrate every Android message/media path, implement invite links/advanced channel moderation and test at scale. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
 
 The current Supabase project is provider-hosted infrastructure in the EU region, not a physical server owned/operated by Rozygram. It removes Telegram as the messaging backend once the client is migrated, but remains dependent on Supabase as infrastructure provider.
+
+## Push notification dispatch
+
+A private notification outbox is populated by the message-insert trigger. The database worker queue uses row leases, `FOR UPDATE SKIP LOCKED`, bounded retries with exponential backoff and a terminal-failure state. A scheduled `pg_cron` job invokes the deployed `rozygram-notifications` Edge Function every minute through `pg_net`. Its worker credential is generated inside Supabase Vault; only a hash is stored for verification, and the token is not committed to this repository.
+
+The Edge Function is active and the schedule is installed. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
+
+## Phone sign-in provider
+
+The Android session client already requests and verifies Supabase SMS OTP codes in E.164 format. The hosted Auth project's phone provider is not yet enabled; it has returned `phone_provider_disabled`. To activate it, open Authentication → Providers → Phone in the Supabase Dashboard, enable phone authentication, select an SMS provider such as Twilio, and enter that provider's credentials and sender/message-service configuration. Then send a real test OTP to a number you control and verify it before releasing registration. Do not put SMS provider credentials in the mobile client.
