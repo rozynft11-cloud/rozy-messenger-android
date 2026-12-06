@@ -1,6 +1,9 @@
 package com.rozy.messenger;
 
 import android.app.Activity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.Intent;
@@ -185,6 +188,14 @@ public class RozygramHomeActivity extends Activity {
         });
     }
 
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 703);
+        }
+    }
+
     private void updatePresence() {
         if (userId == null || accessToken == null || userId.isEmpty() || accessToken.isEmpty()) return;
         SupabaseDeviceClient.updateLastSeen(userId, accessToken, new SupabaseDeviceClient.Callback() {
@@ -204,6 +215,8 @@ public class RozygramHomeActivity extends Activity {
     private void showChats() {
         closeRealtime();
         updatePresence();
+        RozygramPushManager.registerCurrentToken(this, userId, accessToken);
+        requestNotificationPermissionIfNeeded();
         activeConversationId = null;
         root.removeViews(2, Math.max(0, root.getChildCount() - 2));
         status.setText("Ваши чаты Rozygram");
@@ -237,6 +250,7 @@ public class RozygramHomeActivity extends Activity {
         group.setOnClickListener(v -> showCreateGroupDialog());
         profile.setOnClickListener(v -> editProfile());
         signOut.setOnClickListener(v -> {
+            RozygramPushManager.unregisterCurrentToken(this, accessToken);
             SupabaseSessionManager.signOut(this, new SupabaseSessionManager.Callback() {
                 @Override public void onSuccess(JSONObject response) { showLogin(); }
                 @Override public void onError(String message, int code) { showLogin(); }
