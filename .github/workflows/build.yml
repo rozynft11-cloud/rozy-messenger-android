@@ -2,6 +2,11 @@
 
 name: Build Rozygram APK
 
+# Keep only the newest APK build for a branch; older queued builds are obsolete.
+concurrency:
+  group: rozygram-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
