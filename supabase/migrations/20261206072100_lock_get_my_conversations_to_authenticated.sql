@@ -1,1 +1,0 @@
-revoke all on function public.get_my_conversations() from public, anon; grant execute on function public.get_my_conversations() to authenticated;
