@@ -11,6 +11,8 @@
         android:allowBackup="false"
         android:hardwareAccelerated="true"
         android:label="rozygram"
+        android:icon="@drawable/ic_rozygram"
+        android:roundIcon="@drawable/ic_rozygram"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
