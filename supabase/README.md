@@ -78,6 +78,8 @@ The Edge Function is active (API version 27; notification worker version 6) and 
 
 The push dispatcher rechecks recipient eligibility at claim time: it skips queued jobs when the source message has been deleted, the recipient is no longer a conversation member, or either participant has blocked the other. The claim query uses the pending-dispatch index and row-level `SKIP LOCKED` leases so overlapping worker invocations do not claim the same job.
 
+Profile usernames and public channel handles now have case-insensitive unique indexes, preventing visually ambiguous duplicates such as `Name` and `name`.
+
 ## Conversation and messaging write-path hardening
 
 Authenticated clients can no longer insert directly into `conversations` or `conversation_members`, or update `messages` directly. Conversation creation and membership changes are routed through validated RPCs with a 200-member cap, block checks, and serialized administrative changes. Message edits and soft deletes use sender-checked RPCs. Profile timestamp/identity columns are server-owned, conversation metadata no longer exposes the legacy `join_code`, and attachment/pin/reaction policies validate active message and conversation relationships. Soft-deleted message content, attachments, reactions, and pins are hidden from read policies.
