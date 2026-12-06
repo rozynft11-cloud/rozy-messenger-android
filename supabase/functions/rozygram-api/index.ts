@@ -224,7 +224,7 @@ Deno.serve(async (req: Request) => {
     if (pinMatch && req.method === "GET") {
       const { data, error } = await supabase.from("pinned_messages")
         .select("conversation_id,message_id,pinned_by,created_at,messages(id,sender_id,body,message_type,created_at)")
-        .eq("conversation_id", pinMatch[1]).order("created_at", { ascending: false });
+        .eq("conversation_id", pinMatch[1]).order("created_at", { ascending: false }).limit(100);
       if (error) return json({ error: error.message }, 400);
       return json({ pins: data ?? [] });
     }
@@ -357,7 +357,7 @@ Deno.serve(async (req: Request) => {
       const { data, error } = await supabase.from("conversation_settings")
         .select("conversation_id,description,public_username,conversations!inner(id,title,kind)")
         .eq("is_public", true)
-        .or("public_username.ilike.%"+term+"%,description.ilike.%"+term+"%");
+        .or("public_username.ilike.%"+term+"%,description.ilike.%"+term+"%").limit(50);
       if (error) return json({ error: error.message }, 400);
       return json({ channels: data ?? [] });
     }
@@ -366,7 +366,7 @@ Deno.serve(async (req: Request) => {
       const messageId = url.searchParams.get("message_id");
       if (!messageId) return badRequest("message_id is required");
       const { data, error } = await supabase.from("message_reactions")
-        .select("message_id,user_id,emoji,created_at").eq("message_id", messageId);
+        .select("message_id,user_id,emoji,created_at").eq("message_id", messageId).limit(100);
       if (error) return json({ error: error.message }, 400);
       return json({ reactions: data ?? [] });
     }
@@ -375,7 +375,7 @@ Deno.serve(async (req: Request) => {
       if (!messageId) return badRequest("message_id is required");
       const { data, error } = await supabase.from("message_attachments")
         .select("id,message_id,storage_path,file_name,mime_type,size_bytes,width,height,duration_ms,created_at")
-        .eq("message_id", messageId).order("created_at", { ascending: true });
+        .eq("message_id", messageId).order("created_at", { ascending: true }).limit(100);
       if (error) return json({ error: error.message }, 400);
       return json({ attachments: data ?? [] });
     }
@@ -411,7 +411,7 @@ Deno.serve(async (req: Request) => {
     if (path === "/v1/blocks" && req.method === "GET") {
       const { data, error } = await supabase.from("user_blocks")
         .select("blocked_id,created_at,profiles!user_blocks_blocked_id_fkey(username,display_name,avatar_url)")
-        .eq("blocker_id", user.id).order("created_at", { ascending: false });
+        .eq("blocker_id", user.id).order("created_at", { ascending: false }).limit(100);
       if (error) return json({ error: error.message }, 400);
       return json({ blocks: data ?? [] });
     }
