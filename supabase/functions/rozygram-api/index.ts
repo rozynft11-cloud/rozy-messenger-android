@@ -245,6 +245,57 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ signed_url: data.signedUrl, expires_in: 300 });
     }
+
+    if (path === "/v1/channels" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.title !== "string" || !body.title.trim()) return badRequest("title is required");
+      const { data, error } = await supabase.rpc("create_channel", {
+        channel_title: body.title.trim().slice(0, 100),
+        channel_description: typeof body.description === "string" ? body.description.slice(0, 1024) : "",
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ channel_id: data }, 201);
+    }
+    if (path === "/v1/conversations/members/add" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.conversation_id !== "string" || typeof body.user_id !== "string") return badRequest("conversation_id and user_id are required");
+      const { error } = await supabase.rpc("add_conversation_member", {
+        target_conversation_id: body.conversation_id, new_member_id: body.user_id,
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ added: true });
+    }
+    if (path === "/v1/conversations/members/remove" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.conversation_id !== "string" || typeof body.user_id !== "string") return badRequest("conversation_id and user_id are required");
+      const { error } = await supabase.rpc("remove_conversation_member", {
+        target_conversation_id: body.conversation_id, target_user_id: body.user_id,
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ removed: true });
+    }
+    if (path === "/v1/conversations/settings" && req.method === "PATCH") {
+      const body = await req.json();
+      if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
+      const { error } = await supabase.rpc("update_conversation_settings", {
+        target_conversation_id: body.conversation_id,
+        new_title: typeof body.title === "string" ? body.title : null,
+        new_description: typeof body.description === "string" ? body.description : null,
+        new_public_username: typeof body.public_username === "string" ? body.public_username : null,
+        new_is_public: typeof body.is_public === "boolean" ? body.is_public : null,
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ updated: true });
+    }
+    if (path === "/v1/conversations/settings" && req.method === "GET") {
+      const conversationId = url.searchParams.get("conversation_id");
+      if (!conversationId) return badRequest("conversation_id is required");
+      const { data, error } = await supabase.from("conversation_settings")
+        .select("conversation_id,description,public_username,is_public,created_at,updated_at")
+        .eq("conversation_id", conversationId).maybeSingle();
+      if (error) return json({ error: error.message }, 400);
+      return json({ settings: data });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
