@@ -243,7 +243,7 @@ Deno.serve(async (req: Request) => {
     .select("id", { count: "exact", head: true })
     .not("failed_at", "is", null);
 
-  terminalFailures = failedCount || 0;
+  const terminalFailures = failedCount || 0;
   return json({
     ok: true,
     claimed: jobs.length,
