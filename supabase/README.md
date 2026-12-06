@@ -53,13 +53,16 @@ Media files are stored privately (50 MB per file). Storage paths are scoped to c
 - The mobile client must use only the publishable/anon key; never embed a service-role key.
 - Row Level Security protects profiles, conversations, members, messages, reactions, attachments, pins, blocks and device tokens.
 - Media bucket policies restrict upload/read/delete to conversation members and uploader paths.
+- Direct table updates cannot change conversation membership roles or user IDs; clients can update only `last_read_at`. Owners cannot leave a group/channel until ownership transfer is implemented.
+- API rate-limit RPC accepts only the server's known route buckets and rejects caller-supplied limits above 120 requests per minute. Collection endpoints return bounded pages (50–100 rows for search/reactions/attachments/pins/blocks).
+- Group creation rejects raw member arrays larger than 200 entries before inserting any rows.
 - Anonymous execution of privileged channel RPCs is revoked. The advisor still flags the authenticated-only SECURITY DEFINER RPCs for review; each checks `auth.uid()`, has a fixed search path and enforces role/membership checks. Re-run the advisor after each migration.
 
 ## Remaining work before Telegram independence
 
 The server-side base is deployed, but this is not yet a complete production replacement for Telegram. The Android app still contains Telegram networking, so the existing Android client has not been fully migrated to the Rozygram backend. Remaining work includes enabling and testing a real SMS OTP provider (recent Auth logs show `phone_provider_disabled`), adding the Firebase service-account JSON as the `FIREBASE_SERVICE_ACCOUNT_JSON` Edge Function secret, wiring the app's Android FCM token lifecycle to the Rozygram push service, integrating the Rozygram Realtime subscription throughout chat screens, migrating remaining message/media paths and running end-to-end tests. Do not remove Telegram networking until all replacement paths have been migrated and verified in the existing app.
 
-The scheduled push dispatcher is deployed and is called every minute by `pg_cron` through `pg_net`. Its worker credential is generated in Supabase Vault and is not stored in source control. The worker currently returns a clear configuration error until the Firebase service-account secret is added.
+The scheduled push dispatcher is deployed and is called every minute by `pg_cron` through `pg_net`. Its worker credential is generated in Supabase Vault and is not stored in source control. The worker currently returns HTTP 200 with `waiting_for_provider_configuration: true` and claims no jobs until the Firebase service-account secret is added. Queued notifications remain pending.
 
 The current Supabase project is provider-hosted infrastructure in the EU region, not a physical server owned/operated by Rozygram. The backend no longer needs Telegram as its messaging data/API service, but still depends on Supabase as infrastructure provider. A move to Rozygram-operated VPS infrastructure requires provisioning a host, DNS/TLS and secure backups; no VPS has been provisioned in this project.
 
@@ -67,7 +70,7 @@ The current Supabase project is provider-hosted infrastructure in the EU region,
 
 A private notification outbox is populated by the message-insert trigger. The database worker queue uses row leases, `FOR UPDATE SKIP LOCKED`, bounded retries with exponential backoff and a terminal-failure state. A scheduled `pg_cron` job invokes the deployed `rozygram-notifications` Edge Function every minute through `pg_net`. Its worker credential is generated inside Supabase Vault; only a hash is stored for verification, and the token is not committed to this repository.
 
-The Edge Function is active and the schedule is installed. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
+The Edge Function is active (API version 25; notification worker version 5) and the schedule is installed. The latest cron invocation completed successfully; actual push delivery remains unverified because no Firebase service account is configured. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
 
 ## Phone sign-in provider
 
