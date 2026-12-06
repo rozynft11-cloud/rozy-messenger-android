@@ -51,5 +51,5 @@ Deno.test("media filenames preserve international letters", () => {
 
 Deno.test("media filenames cannot inject folder separators", () => {
   const actual = sanitizeMediaFileName("a/b\\c..png");
-  if (actual.includes("/") || actual.includes("\\\\")) throw new Error("Path separator survived filename sanitization");
+  if (actual.includes("/") || actual.includes(String.fromCharCode(92))) throw new Error("Path separator survived filename sanitization");
 });
