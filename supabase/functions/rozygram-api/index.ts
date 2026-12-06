@@ -314,6 +314,24 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ channels: data ?? [] });
     }
+
+    if (path === "/v1/reactions" && req.method === "GET") {
+      const messageId = url.searchParams.get("message_id");
+      if (!messageId) return badRequest("message_id is required");
+      const { data, error } = await supabase.from("message_reactions")
+        .select("message_id,user_id,emoji,created_at").eq("message_id", messageId);
+      if (error) return json({ error: error.message }, 400);
+      return json({ reactions: data ?? [] });
+    }
+    if (path === "/v1/messages/attachments" && req.method === "GET") {
+      const messageId = url.searchParams.get("message_id");
+      if (!messageId) return badRequest("message_id is required");
+      const { data, error } = await supabase.from("message_attachments")
+        .select("id,message_id,storage_path,file_name,mime_type,size_bytes,width,height,duration_ms,created_at")
+        .eq("message_id", messageId).order("created_at", { ascending: true });
+      if (error) return json({ error: error.message }, 400);
+      return json({ attachments: data ?? [] });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
