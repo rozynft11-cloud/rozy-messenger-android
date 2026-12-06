@@ -1,8 +1,7 @@
 name: Rozygram Standalone APK
 
 on:
-  push:
-    branches: [master]
+  # Manual only until the Rozygram backend and Telegram migration are complete.
   workflow_dispatch:
 
 permissions:
