@@ -50,10 +50,26 @@ begin
     raise exception 'FAIL: attachment creation timestamp is client-writable without its server trigger';
   end if;
 
-  if has_table_privilege('authenticated','public.messages','UPDATE')
-     or has_table_privilege('authenticated','public.message_attachments','UPDATE')
-     or has_table_privilege('authenticated','public.pinned_messages','UPDATE') then
-    raise exception 'FAIL: a direct update bypass is granted on protected content tables';
+  -- Inspect relation ACLs (including inherited roles) rather than
+  -- has_table_privilege(), which can conflate column grants with table grants.
+  if exists (
+    with recursive inherited_roles(role_oid) as (
+      select oid from pg_roles where rolname = 'authenticated'
+      union
+      select am.roleid
+      from pg_auth_members am
+      join inherited_roles ir on am.member = ir.role_oid
+    )
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) acl
+    where n.nspname = 'public'
+      and c.relname in ('messages','message_attachments','pinned_messages')
+      and acl.privilege_type = 'UPDATE'
+      and (acl.grantee = 0 or acl.grantee in (select role_oid from inherited_roles))
+  ) then
+    raise exception 'FAIL: a direct or inherited table-level UPDATE grant exists on protected content tables';
   end if;
 
   if exists (
