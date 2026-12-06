@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
+import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES } from "./media-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -323,9 +324,8 @@ Deno.serve(async (req: Request) => {
         return badRequest("conversation_id, file_name and mime_type are required");
       }
       const size = Number(body.size_bytes);
-      if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("File size must be between 1 byte and 50 MB");
-      const allowedMime = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|wav|webm)|application\/(pdf|zip|octet-stream|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document|vnd\.ms-excel|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet|vnd\.ms-powerpoint|vnd\.openxmlformats-officedocument\.presentationml\.presentation)|text\/plain)$/i;
-      if (!allowedMime.test(body.mime_type)) return badRequest("Unsupported file type");
+      if (!Number.isSafeInteger(size) || size < 1 || size > MAX_MEDIA_FILE_SIZE_BYTES) return badRequest("File size must be between 1 byte and 50 MB");
+      if (!ALLOWED_MEDIA_MIME_TYPES.has(body.mime_type)) return badRequest("Unsupported file type");
       const { data: membership, error: membershipError } = await supabase.from("conversation_members")
         .select("conversation_id").eq("conversation_id", body.conversation_id).eq("user_id", user.id).maybeSingle();
       if (membershipError || !membership) return json({ error: "Conversation not found" }, 404);
@@ -358,7 +358,8 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Message not found or not owned by current user in this conversation" }, 403);
       }
       const size = Number(body.size_bytes);
-      if (!Number.isSafeInteger(size) || size < 1 || size > 52428800) return badRequest("Invalid file size");
+      if (!Number.isSafeInteger(size) || size < 1 || size > MAX_MEDIA_FILE_SIZE_BYTES) return badRequest("Invalid file size");
+      if (!ALLOWED_MEDIA_MIME_TYPES.has(body.mime_type)) return badRequest("Unsupported file type");
       const actualSize = Number(uploadedFile.metadata?.size ?? uploadedFile.metadata?.contentLength);
       const actualMime = String(uploadedFile.metadata?.mimetype ?? uploadedFile.metadata?.contentType ?? "").toLowerCase();
       if (!Number.isSafeInteger(actualSize) || actualSize !== size) return badRequest("Uploaded file size does not match metadata");
