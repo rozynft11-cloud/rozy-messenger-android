@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1090246271366",
+    "project_id": "rozygram-b0506",
+    "storage_bucket": "rozygram-b0506.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1090246271366:android:81c192a718eba610708c07",
+        "android_client_info": {
+          "package_name": "com.rozy.messenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSricLV7GXlpgb4ulHVilvdaG5s746FiU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
