@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES, sanitizeMediaFileName } from "./media-policy.ts";
 import { sanitizeSearchTerm } from "./search-policy.ts";
+import { readJsonObject } from "./request-json.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,39 +17,6 @@ function json(data: unknown, status = 200) {
 }
 function badRequest(message: string) { return json({ error: message }, 400); }
 
-async function readJsonObject(req: Request): Promise<any | null> {
-  const maxBytes = 262144;
-  const declaredLength = Number(req.headers.get("content-length") || "0");
-  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
-  if (!req.body) return null;
-  const reader = req.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return null;
-      }
-      chunks.push(value);
-    }
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    const value = JSON.parse(new TextDecoder().decode(bytes));
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    return value;
-  } catch {
-    try { await reader.cancel(); } catch { /* stream already closed */ }
-    return null;
-  }
-}
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
