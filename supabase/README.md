@@ -28,6 +28,7 @@ Send `Authorization: Bearer <access_token>` to application routes.
 - `POST /v1/channels` — create a channel with the current user as owner.
 - `GET /v1/channels/search?q=<term>` — discover public channels.
 - `POST /v1/conversations/members/add`, `POST /v1/conversations/members/remove` — admin-controlled group/channel membership.
+- `POST /v1/invites`, `POST /v1/invites/join`, `POST /v1/invites/revoke` — expiring, use-limited invite links.
 - `GET /v1/conversations/settings?conversation_id=<uuid>`, `PATCH /v1/conversations/settings` — read/update group/channel metadata.
 - `POST /v1/messages` — send text/media-reference message.
 - `GET /v1/conversations/<uuid>/messages` — fetch conversation history.
