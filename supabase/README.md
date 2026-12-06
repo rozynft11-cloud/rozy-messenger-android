@@ -19,7 +19,7 @@ The live database currently reports **65 applied migration versions**. The repos
 
 ## API v1
 
-The Edge Function gateway allows the health route to be called without a JWT. Every application route independently validates the caller's Supabase access token using Auth and then relies on database RLS.
+The Edge Function gateway JWT check is disabled so `/health` can be public. Every `/v1` application route independently requires a Bearer token, validates it with Supabase Auth before database access, and then relies on database RLS.
 
 Send `Authorization: Bearer <access_token>` to application routes.
 
