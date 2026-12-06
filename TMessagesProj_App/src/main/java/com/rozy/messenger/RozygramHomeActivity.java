@@ -560,6 +560,11 @@ public class RozygramHomeActivity extends Activity {
                         });
                     }
                 }
+                android.view.ViewParent parent = messages.getParent();
+                if (parent instanceof ScrollView) {
+                    ScrollView chatScroll = (ScrollView) parent;
+                    chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
+                }
                 SupabaseMessagingClient.markConversationRead(id, userId, accessToken,
                         new SupabaseMessagingClient.Callback() {
                     @Override public void onSuccess(JSONArray ignored) {}
@@ -640,7 +645,8 @@ public class RozygramHomeActivity extends Activity {
         String mime = getContentResolver().getType(uri);
         if (mime == null) mime = "application/pdf";
         String messageType = mime.startsWith("image/") ? "image"
-                : mime.startsWith("video/") ? "video" : "file";
+                : mime.startsWith("video/") ? "video"
+                : mime.startsWith("audio/") ? "audio" : "file";
         File temp = new File(getCacheDir(), "rozy_upload_" + UUID.randomUUID());
         try (InputStream input = getContentResolver().openInputStream(uri);
              FileOutputStream output = new FileOutputStream(temp)) {
