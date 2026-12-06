@@ -25,12 +25,12 @@ Send `Authorization: Bearer <access_token>` to application routes.
 
 - `GET /health` — public health check that verifies a live database query and reports whether the Firebase push provider secret is configured (never returns secret values).
 - `GET /v1/me`, `PATCH /v1/me` — read/update profile.
-- `GET /v1/search?q=<term>` — find users by username/display name.
+- `GET /v1/search?q=<term>` — find users by username/display name (Unicode letters are preserved, including Cyrillic).
 - `GET /v1/inbox` — current user's conversations.
 - `POST /v1/direct` — open/create direct conversation; JSON: `{"peer_id":"<uuid>"}`.
 - `POST /v1/groups` — create group; JSON: `{"title":"...","member_ids":["<uuid>"]}`.
 - `POST /v1/channels` — create a channel with the current user as owner.
-- `GET /v1/channels/search?q=<term>` — discover public channels.
+- `GET /v1/channels/search?q=<term>` — discover public channels (Unicode letters are preserved, including Cyrillic).
 - `GET /v1/conversations/members?conversation_id=<uuid>` — list members and roles.
 - `POST /v1/conversations/members/add`, `POST /v1/conversations/members/remove`, `POST /v1/conversations/members/role` — group/channel membership and owner-controlled admin roles.
 - `POST /v1/invites`, `POST /v1/invites/join`, `POST /v1/invites/revoke` — expiring, use-limited invite links.
@@ -74,7 +74,7 @@ The current Supabase project is provider-hosted infrastructure in the EU region,
 
 A private notification outbox is populated by the message-insert trigger. The database worker queue uses row leases, `FOR UPDATE SKIP LOCKED`, bounded retries with exponential backoff and a terminal-failure state. A scheduled `pg_cron` job invokes the deployed `rozygram-notifications` Edge Function every minute through `pg_net`. Its worker credential is generated inside Supabase Vault; only a hash is stored for verification, and the token is not committed to this repository.
 
-The Edge Functions are active (API version 32; notification worker version 6; media cleanup worker version 1) and their schedules are installed. The public API health route was verified to return HTTP 200 with the database online; unauthenticated and invalid-token requests to `/v1/me` were both verified to return HTTP 401. The latest cron invocation completed successfully; actual push delivery remains unverified because no Firebase service account is configured. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
+The Edge Functions are active (API version 33; notification worker version 6; media cleanup worker version 1) and their schedules are installed. The public API health route was verified to return HTTP 200 with the database online; unauthenticated and invalid-token requests to `/v1/me` were both verified to return HTTP 401. The latest cron invocation completed successfully; actual push delivery remains unverified because no Firebase service account is configured. Actual FCM delivery remains disabled until the Firebase service-account JSON is added as the Edge Function secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Store the entire service-account JSON as a secret in the Supabase Dashboard (Project Settings → Edge Functions → Secrets). Never put it in the Android app or repository. The worker sends a privacy-preserving generic notification and removes tokens that FCM reports as `UNREGISTERED`.
 
 The push dispatcher rechecks recipient eligibility at claim time: it skips queued jobs when the source message has been deleted, the recipient is no longer a conversation member, or either participant has blocked the other. The claim query uses the pending-dispatch index and row-level `SKIP LOCKED` leases so overlapping worker invocations do not claim the same job.
 
