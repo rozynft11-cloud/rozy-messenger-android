@@ -171,12 +171,19 @@ public final class SupabaseStorageClient {
         if ("audio/ogg".equals(type)) return "ogg";
         if ("audio/webm".equals(type)) return "webm";
         if ("application/pdf".equals(type)) return "pdf";
+        if ("text/plain".equals(type)) return "txt";
+        if ("application/zip".equals(type) || "application/x-zip-compressed".equals(type)) return "zip";
+        if ("application/msword".equals(type)) return "doc";
+        if ("application/vnd.openxmlformats-officedocument.wordprocessingml.document".equals(type)) return "docx";
+        if ("application/vnd.ms-excel".equals(type)) return "xls";
+        if ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".equals(type)) return "xlsx";
+        if ("application/vnd.openxmlformats-officedocument.presentationml.presentation".equals(type)) return "pptx";
         return null;
     }
 
     private static boolean validPath(String path) {
         return path != null && path.matches(
-                "[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|png|webp|gif|mp4|m4a|mp3|ogg|webm|pdf)");
+                "[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}/[0-9a-fA-F-]{36}\\.(jpg|png|webp|gif|mp4|m4a|mp3|ogg|webm|pdf|txt|zip|doc|docx|xls|xlsx|pptx)");
     }
     private static boolean isUuid(String value) {
         return value != null && value.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
