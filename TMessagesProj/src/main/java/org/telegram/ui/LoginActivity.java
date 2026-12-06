@@ -3075,7 +3075,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             if (activityMode == MODE_LOGIN) {
                 String phoneE164 = "+" + phone;
-                if (!phoneE164.matches("^\\\\+[1-9][0-9]{7,14}$")) {
+                if (!phoneE164.matches("^\\+[1-9][0-9]{7,14}$")) {
                     needShowAlert(getString(R.string.RestorePasswordNoEmailTitle),
                             "Введите номер в международном формате");
                     needHideProgress(false);
