@@ -383,7 +383,7 @@ public class RozygramHomeActivity extends Activity {
                     if (preview.length() > 54) preview = preview.substring(0, 51) + "…";
                     int unread = rowData.optInt("unread_count", 0);
                     String label = ("group".equals(kind) ? "Группа · " : "")
-                            + chatTitle + "\\n" + preview
+                            + chatTitle + "\n" + preview
                             + (unread > 0 ? "   ·   " + unread + " непрочит." : "");
                     Button row = button(label);
                     row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
