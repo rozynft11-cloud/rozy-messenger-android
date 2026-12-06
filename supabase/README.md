@@ -15,7 +15,7 @@ The database has profiles, conversations (direct/group/channel), members, messag
 
 ## Migration source-of-truth status
 
-The live database currently reports **74 applied migration versions**. The repository contains **48 active migration source files**; 26 older applied versions still have no matching SQL files. All 48 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
+The live database currently reports **75 applied migration versions**. The repository contains **49 active migration source files**; 26 older applied versions still have no matching SQL files. All 49 active files match applied versions. Two obsolete, unapplied migration candidates were moved to `supabase/archive/unapplied_migrations/` so they cannot be accidentally run by the normal migration chain; their functionality is superseded by later applied migrations. Until the 26 historical migrations are reconstructed from a trusted source, do not run `supabase db reset` expecting a fresh database to reproduce production, and do not assume this repository alone can provision a clean instance. The live production schema is intact; this is a repository reproducibility gap, not a live database failure.
 
 ## API v1
 
@@ -88,7 +88,7 @@ Authenticated clients can no longer insert directly into `conversations` or `con
 
 A private cleanup function runs daily at 03:17 UTC through `pg_cron`. It removes expired or revoked invite records after 30 days, rate-limit buckets older than 2 days, processed notification records older than 30 days, and terminal failed notification records older than 90 days. The function is in the non-exposed `private` schema; execution is denied to `anon` and `authenticated` and granted only to `service_role` (the scheduled database job runs with its database owner privileges). The cleanup function was manually invoked once after deployment and returned zero deletions, confirming it executed without changing current records.
 
-Write-rate limits are enforced inside database triggers as well as at the API edge, so direct Supabase REST/RPC calls cannot bypass them. Per-user limits cover conversation creation (20/min), invite creation (20/min), adding/joining memberships (30/min), message sends (120/min), attachment registration (30/min), and reaction writes (60/min). The service role is exempt for trusted server-side work.
+Write-rate limits are enforced inside database triggers as well as at the API edge, so direct Supabase REST/RPC calls cannot bypass them. Per-user limits cover conversation creation (20/min), invite creation (20/min), adding/joining memberships (30/min), message sends (120/min), attachment registration (30/min), reaction writes (60/min), profile changes (20/min), block changes (30/min), device-token changes (20/min), conversation settings (30/min), pins (60/min), and read-cursor updates (120/min). The service role is exempt for trusted server-side work.
 
 ## Orphaned media cleanup
 
