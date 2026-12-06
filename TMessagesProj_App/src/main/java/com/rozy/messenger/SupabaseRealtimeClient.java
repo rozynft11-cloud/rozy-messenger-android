@@ -42,6 +42,8 @@ public final class SupabaseRealtimeClient {
     private final AtomicInteger refs = new AtomicInteger(1);
     private WebSocket socket;
     private ScheduledFuture<?> heartbeat;
+    private ScheduledFuture<?> reconnectTask;
+    private int reconnectAttempt;
     private Callback callback;
     private String conversationId;
     private String accessToken;
@@ -71,46 +73,74 @@ public final class SupabaseRealtimeClient {
         this.conversationId = conversationId;
         this.accessToken = accessToken;
 
+        connectSocket();
+    }
+
+    private synchronized void connectSocket() {
+        if (closed || conversationId == null || accessToken == null || callback == null) return;
         try {
             String encodedKey = URLEncoder.encode(PUBLISHABLE_KEY, "UTF-8");
             String endpoint = "wss://" + SUPABASE_HOST
                     + "/realtime/v1/websocket?apikey=" + encodedKey + "&vsn=1.0.0";
-            socket = new WebSocketFactory()
+            WebSocket nextSocket = new WebSocketFactory()
                     .setConnectionTimeout(CONNECT_TIMEOUT_MS)
                     .createSocket(endpoint);
-            socket.addListener(new WebSocketAdapter() {
+            nextSocket.addListener(new WebSocketAdapter() {
                 @Override
                 public void onConnected(WebSocket webSocket, Map<String, List<String>> headers) {
+                    if (webSocket != socket) return;
                     sendJoin(webSocket);
                     startHeartbeat(webSocket);
                 }
 
                 @Override
                 public void onTextMessage(WebSocket webSocket, String message) {
-                    handleMessage(message);
+                    if (webSocket == socket) handleMessage(message);
                 }
 
                 @Override
                 public void onConnectError(WebSocket webSocket, WebSocketException exception) {
+                    if (webSocket != socket || closed) return;
                     notifyError(exception == null ? "Could not connect to Rozygram Realtime"
                             : exception.getMessage());
+                    scheduleReconnect();
                 }
 
                 @Override
                 public void onDisconnected(WebSocket webSocket, WebSocketFrame serverCloseFrame,
                                            WebSocketFrame clientCloseFrame, boolean closedByServer) {
+                    if (webSocket != socket) return;
                     stopHeartbeat();
                     if (!closed) {
                         main.post(() -> {
                             if (callback != null) callback.onClosed();
                         });
+                        scheduleReconnect();
                     }
                 }
             });
-            socket.connectAsynchronously();
+            socket = nextSocket;
+            nextSocket.connectAsynchronously();
         } catch (Exception e) {
             notifyError(e.getMessage() == null ? "Could not start Realtime connection" : e.getMessage());
+            scheduleReconnect();
         }
+    }
+
+    private synchronized void scheduleReconnect() {
+        if (closed || callback == null || conversationId == null || accessToken == null) return;
+        if (reconnectTask != null && !reconnectTask.isDone()) return;
+        if (scheduler != null) scheduler.shutdownNow();
+        scheduler = Executors.newSingleThreadScheduledExecutor();
+        long delaySeconds = Math.min(30L, 1L << Math.min(reconnectAttempt, 5));
+        reconnectAttempt = Math.min(reconnectAttempt + 1, 5);
+        reconnectTask = scheduler.schedule(() -> {
+            synchronized (SupabaseRealtimeClient.this) {
+                reconnectTask = null;
+                if (closed) return;
+                connectSocket();
+            }
+        }, delaySeconds, TimeUnit.SECONDS);
     }
 
     private void sendJoin(WebSocket webSocket) {
@@ -152,6 +182,7 @@ public final class SupabaseRealtimeClient {
             if ("phx_reply".equals(event) && payload != null) {
                 String status = payload.optString("status");
                 if ("ok".equals(status)) {
+                    reconnectAttempt = 0;
                     main.post(() -> {
                         if (!closed && callback != null) callback.onConnected();
                     });
@@ -211,6 +242,7 @@ public final class SupabaseRealtimeClient {
             scheduler.shutdownNow();
             scheduler = null;
         }
+        reconnectTask = null;
     }
 
     private void notifyError(String message) {
@@ -234,5 +266,6 @@ public final class SupabaseRealtimeClient {
         callback = null;
         conversationId = null;
         accessToken = null;
+        reconnectAttempt = 0;
     }
 }
