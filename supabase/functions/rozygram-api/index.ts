@@ -340,6 +340,34 @@ Deno.serve(async (req: Request) => {
       if (error) return json({ error: error.message }, 400);
       return json({ attachments: data ?? [] });
     }
+
+    if (path === "/v1/invites" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.conversation_id !== "string") return badRequest("conversation_id is required");
+      const maxUses = Number.isInteger(body.max_uses) ? body.max_uses : 100;
+      const expiresAt = typeof body.expires_at === "string" ? body.expires_at : null;
+      const { data, error } = await supabase.rpc("create_conversation_invite", {
+        target_conversation_id: body.conversation_id,
+        invite_max_uses: maxUses,
+        invite_expires_at: expiresAt,
+      });
+      if (error) return json({ error: error.message }, 400);
+      return json({ invite_code: data }, 201);
+    }
+    if (path === "/v1/invites/join" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.invite_code !== "string") return badRequest("invite_code is required");
+      const { data, error } = await supabase.rpc("join_conversation_invite", { invite: body.invite_code });
+      if (error) return json({ error: error.message }, 400);
+      return json({ conversation_id: data }, 200);
+    }
+    if (path === "/v1/invites/revoke" && req.method === "POST") {
+      const body = await req.json();
+      if (typeof body.invite_code !== "string") return badRequest("invite_code is required");
+      const { error } = await supabase.rpc("revoke_conversation_invite", { invite: body.invite_code });
+      if (error) return json({ error: error.message }, 400);
+      return json({ revoked: true });
+    }
     return json({ error: "Route not found" }, 404);
   } catch {
     return json({ error: "Invalid request" }, 400);
