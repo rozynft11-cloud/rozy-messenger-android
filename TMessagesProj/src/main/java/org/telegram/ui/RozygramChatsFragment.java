@@ -94,6 +94,15 @@ public final class RozygramChatsFragment extends BaseFragment {
         return root;
     }
 
+    @Override
+    public void onFragmentDestroy() {
+        if (realtimeSubscription != null) {
+            realtimeSubscription.close();
+            realtimeSubscription = null;
+        }
+        super.onFragmentDestroy();
+    }
+
     private int dp(float value) {
         return (int) (value * context.getResources().getDisplayMetrics().density + 0.5f);
     }
