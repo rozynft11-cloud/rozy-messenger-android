@@ -7,6 +7,52 @@ function json(data: unknown, status = 200) {
   });
 }
 
+async function readBatchSize(
+  req: Request,
+  defaultSize: number,
+  minSize: number,
+  maxSize: number,
+): Promise<number | null> {
+  const maxBytes = 4096;
+  const declaredLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) return null;
+  if (!req.body) return defaultSize;
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    if (total === 0) return defaultSize;
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const body = JSON.parse(new TextDecoder().decode(bytes));
+    if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+    if (body.batch_size === undefined) return defaultSize;
+    if (typeof body.batch_size !== "number" ||
+        !Number.isInteger(body.batch_size) ||
+        body.batch_size < minSize ||
+        body.batch_size > maxSize) return null;
+    return body.batch_size;
+  } catch {
+    try { await reader.cancel(); } catch { /* stream already closed */ }
+    return null;
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok");
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -31,15 +77,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Unauthorized" }, 401);
   }
 
-  let body: Record<string, unknown> = {};
-  try {
-    body = await req.json();
-  } catch {
-    body = {};
-  }
-  const batchSize = Number(body.batch_size ?? 500);
-  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
-    return json({ error: "batch_size must be between 1 and 1000" }, 400);
+  const batchSize = await readBatchSize(req, 500, 1, 1000);
+  if (batchSize === null) {
+    return json({ error: "A valid JSON object under 4 KB with batch_size between 1 and 1000 is required" }, 400);
   }
 
   const { data: orphanRows, error: queryError } = await supabase.rpc(
