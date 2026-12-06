@@ -41,33 +41,6 @@ public final class SupabaseAuthClient {
         void onError(String message, int statusCode);
     }
 
-    /** Sends a six-digit passwordless login code to the supplied email address. */
-    public static void sendEmailOtp(String email, Callback callback) {
-        JSONObject body = new JSONObject();
-        try {
-            body.put("email", email == null ? "" : email.trim());
-            body.put("create_user", true);
-        } catch (JSONException e) {
-            deliverError(callback, e.getMessage(), 0);
-            return;
-        }
-        request("POST", "/auth/v1/otp", body, null, callback);
-    }
-
-    /** Verifies an email OTP and returns the Supabase session. */
-    public static void verifyEmailOtp(String email, String token, Callback callback) {
-        JSONObject body = new JSONObject();
-        try {
-            body.put("email", email == null ? "" : email.trim());
-            body.put("token", token == null ? "" : token.trim());
-            body.put("type", "email");
-        } catch (JSONException e) {
-            deliverError(callback, e.getMessage(), 0);
-            return;
-        }
-        request("POST", "/auth/v1/verify", body, null, callback);
-    }
-
     public static void signUp(String email, String password, String displayName, Callback callback) {
         JSONObject body = new JSONObject();
         try {
