@@ -1,0 +1,159 @@
+package org.rozygram.backend;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * First-party Rozygram backend transport.
+ *
+ * This class deliberately talks only to the Rozygram Supabase project.
+ * It does not call Telegram APIs. Callers must supply the current Supabase
+ * access token for authenticated operations and persist sessions securely.
+ */
+public final class RozygramBackend {
+    private static final String BASE_URL = "https://jdspifgirznhyhcxtkdi.supabase.co";
+    private static final String PUBLISHABLE_KEY = "sb_publishable_9HGb5Fgwbaz5ttDjxiJ1ZA_tFzVD2jC";
+    private static final ExecutorService IO = Executors.newFixedThreadPool(3);
+
+    private RozygramBackend() {}
+
+    public interface Callback {
+        void onSuccess(JSONObject result);
+        void onError(Exception error);
+    }
+
+    public static void sendPhoneCode(String e164Phone, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("phone", e164Phone);
+            body.put("channel", "sms");
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/auth/v1/otp", null, body, callback);
+    }
+
+    public static void verifyPhoneCode(String e164Phone, String code, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("phone", e164Phone);
+            body.put("token", code);
+            body.put("type", "sms");
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/auth/v1/verify", null, body, callback);
+    }
+
+    public static void loadConversations(String accessToken, Callback callback) {
+        requestAsync("GET", "/rest/v1/conversations?select=*,conversation_members(user_id,role,last_read_at)&order=updated_at.desc",
+                accessToken, null, callback);
+    }
+
+    public static void loadMessages(String accessToken, String conversationId, Callback callback) {
+        String path = "/rest/v1/messages?select=*&conversation_id=eq." + encode(conversationId)
+                + "&order=created_at.asc&limit=100";
+        requestAsync("GET", path, accessToken, null, callback);
+    }
+
+    public static void sendTextMessage(String accessToken, String conversationId,
+                                       String senderId, String text, Callback callback) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("conversation_id", conversationId);
+            body.put("sender_id", senderId);
+            body.put("body", text);
+            body.put("message_type", "text");
+        } catch (Exception e) {
+            callback.onError(e);
+            return;
+        }
+        requestAsync("POST", "/rest/v1/messages", accessToken, body, callback);
+    }
+
+    public static void loadOwnProfile(String accessToken, String userId, Callback callback) {
+        requestAsync("GET", "/rest/v1/profiles?select=*&id=eq." + encode(userId) + "&limit=1",
+                accessToken, null, callback);
+    }
+
+    private static void requestAsync(String method, String path, String accessToken,
+                                     JSONObject body, Callback callback) {
+        IO.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL(BASE_URL + path);
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod(method);
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(20000);
+                connection.setRequestProperty("apikey", PUBLISHABLE_KEY);
+                connection.setRequestProperty("Accept", "application/json");
+                connection.setRequestProperty("Content-Type", "application/json");
+                connection.setRequestProperty("Prefer", "return=representation");
+                if (accessToken != null && !accessToken.isEmpty()) {
+                    connection.setRequestProperty("Authorization", "Bearer " + accessToken);
+                } else {
+                    connection.setRequestProperty("Authorization", "Bearer " + PUBLISHABLE_KEY);
+                }
+                if (body != null) {
+                    connection.setDoOutput(true);
+                    byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                    try (OutputStream output = connection.getOutputStream()) {
+                        output.write(bytes);
+                    }
+                }
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                String response = readFully(stream);
+                if (status < 200 || status >= 300) {
+                    throw new IllegalStateException("Rozygram backend HTTP " + status + ": " + response);
+                }
+                JSONObject result = new JSONObject();
+                result.put("status", status);
+                if (response != null && !response.isEmpty()) {
+                    String trimmed = response.trim();
+                    if (trimmed.startsWith("{")) result.put("data", new JSONObject(trimmed));
+                    else if (trimmed.startsWith("[")) result.put("data", new JSONArray(trimmed));
+                    else result.put("data", trimmed);
+                }
+                callback.onSuccess(result);
+            } catch (Exception e) {
+                callback.onError(e);
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
+    private static String readFully(InputStream stream) throws Exception {
+        if (stream == null) return "";
+        StringBuilder result = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(
+                new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) result.append(line);
+        }
+        return result.toString();
+    }
+
+    private static String encode(String value) {
+        try {
+            return java.net.URLEncoder.encode(value, "UTF-8");
+        } catch (Exception e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
+}
