@@ -14,6 +14,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -233,6 +234,43 @@ public final class SupabaseMessagingClient {
                 + "&order=created_at.desc"
                 + "&limit=" + limit;
         requestArray("GET", path, null, accessToken, callback);
+    }
+
+    /**
+     * Loads the next page of older messages using a stable (created_at, id) cursor.
+     * Pass the created_at and id of the oldest message currently displayed.
+     * Results are returned newest-to-oldest, matching getMessages().
+     */
+    public static void getMessagesBefore(String conversationId, String cursorCreatedAt,
+                                         String cursorMessageId, String accessToken,
+                                         int requestedLimit, Callback callback) {
+        if (!isUuid(conversationId) || !isUuid(cursorMessageId) || !isValidToken(accessToken)) {
+            deliverError(callback, "A valid conversation, message cursor and session are required", 0);
+            return;
+        }
+        if (cursorCreatedAt == null || !cursorCreatedAt.matches(
+                "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$")) {
+            deliverError(callback, "The message cursor timestamp is invalid", 0);
+            return;
+        }
+
+        int limit = Math.max(1, Math.min(requestedLimit, 100));
+        try {
+            String cursorFilter = "(created_at.lt." + cursorCreatedAt
+                    + ",and(created_at.eq." + cursorCreatedAt
+                    + ",id.lt." + cursorMessageId + "))";
+            String path = "/rest/v1/messages"
+                    + "?select=id,conversation_id,sender_id,body,message_type,media_path,"
+                    + "reply_to,created_at,edited_at,deleted_at"
+                    + "&conversation_id=eq." + conversationId
+                    + "&deleted_at=is.null"
+                    + "&or=" + URLEncoder.encode(cursorFilter, "UTF-8")
+                    + "&order=created_at.desc,id.desc"
+                    + "&limit=" + limit;
+            requestArray("GET", path, null, accessToken, callback);
+        } catch (Exception e) {
+            deliverError(callback, "Could not prepare the message history cursor", 0);
+        }
     }
 
     /**
