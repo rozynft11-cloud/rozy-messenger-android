@@ -3,6 +3,7 @@ import { ALLOWED_MEDIA_MIME_TYPES, MAX_MEDIA_FILE_SIZE_BYTES, sanitizeMediaFileN
 import { sanitizeSearchTerm } from "./search-policy.ts";
 import { readJsonObject } from "./request-json.ts";
 import { isMessageUuid, validateMessageEditPayload, validateMessagePayload } from "./message-policy.ts";
+import { getRateLimitRouteKey } from "./rate-limit-policy.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,7 +66,7 @@ Deno.serve(async (req: Request) => {
   const user = authData.user;
   if (authError || !user) return json({ error: "Invalid or expired session" }, 401);
 
-  const routeKey = path.startsWith("/v1/conversations/") ? "/v1/conversations" : path.split("/").slice(0, 3).join("/");
+  const routeKey = getRateLimitRouteKey(path);
   const { data: rateAllowed, error: rateError } = await supabase.rpc("consume_api_rate_limit", {
     route_key: routeKey,
     max_requests: 120,
