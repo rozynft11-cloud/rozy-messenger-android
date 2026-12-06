@@ -39,6 +39,14 @@ Deno.serve(async (req: Request) => {
   const user = authData.user;
   if (authError || !user) return json({ error: "Invalid or expired session" }, 401);
 
+  const routeKey = path.split("/").slice(0, 3).join("/");
+  const { data: rateAllowed, error: rateError } = await supabase.rpc("consume_api_rate_limit", {
+    route_key: routeKey,
+    max_requests: 120,
+  });
+  if (rateError) return json({ error: "Rate limit service unavailable" }, 503);
+  if (!rateAllowed) return json({ error: "Too many requests. Try again in a minute." }, 429);
+
   try {
     if (path === "/v1/me" && req.method === "GET") {
       const { data, error } = await supabase.from("profiles")
