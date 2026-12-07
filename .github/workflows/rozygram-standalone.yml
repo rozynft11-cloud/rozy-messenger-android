@@ -1,13 +1,13 @@
 name: Rozygram Standalone APK
 
 on:
-  # Manual dispatch remains available; Firebase config changes also validate the standalone APK.
   workflow_dispatch:
   push:
     paths:
       - 'TMessagesProj_AppStandalone/google-services.json'
       - 'TMessagesProj/src/main/java/org/telegram/ui/RozygramChatsFragment.java'
       - 'TMessagesProj/src/main/java/org/telegram/ui/LoginActivity.java'
+      - 'TMessagesProj/config/release/AndroidManifest_standalone.xml'
       - '.github/workflows/rozygram-standalone.yml'
 
 permissions:
