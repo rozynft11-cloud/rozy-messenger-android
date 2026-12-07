@@ -42,21 +42,7 @@
         android:largeHeap="true"
         android:supportsRtl="false"
         android:requestLegacyExternalStorage="true"
-        tools:replace="android:supportsRtl">
-
-        
-
-        
-
-        
-
-        
-
-        
-
-        
-
-        
+        tools:replace="android:supportsRtl,android:label">
 
         <uses-library android:name="com.google.android.maps" android:required="false"/>
 
@@ -72,9 +58,6 @@
                 <action android:name="com.google.android.gms.measurement.UPLOAD" />
             </intent-filter>
         </receiver>
-
-        
-
 
         <service
             tools:replace="android:enabled"
