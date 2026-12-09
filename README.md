@@ -1,45 +1,23 @@
-## Rozygram for Android
+# Rozygram for Android
 
-Rozygram is an independent Android messaging app project. Its Android client is based on the open-source Telegram for Android codebase, with Rozygram-specific branding and plans for its own backend.
+Rozygram is an unofficial Android client based on the open-source Telegram for Android codebase. For now, chats, messages, accounts, groups, channels, media, and synchronization use Telegram's own infrastructure and MTProto protocol. This project does not use a separate Supabase messaging backend.
 
-## Creating your Telegram Application
+Rozygram is not affiliated with Telegram. Keep the Rozygram name and a distinct app icon; do not present this app as the official Telegram app or use Telegram's standard logo.
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+## Telegram API setup
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+- Obtain and configure an API ID and API hash for this application: https://core.telegram.org/api/obtaining_api_id
+- Set the values in `TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java`.
+- Configure Firebase Cloud Messaging for the Android application if push notifications are required. Firebase is used for push delivery only; Telegram remains the messaging backend.
+- Follow Telegram's security guidance: https://core.telegram.org/mtproto/security_guidelines
+- Publish modifications in accordance with the source code license (GNU GPL v.2 or later).
 
-### API, Protocol documentation
+## Build
 
-Telegram API manuals: https://core.telegram.org/api
+The standalone Android APK workflow builds:
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+```bash
+./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone --no-daemon
+```
 
-### Compilation Guide
-
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
-
-You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
-
-1. Clone the Telegram source code with its submodules:
-   ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
-   ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
-   ```bash
-   git submodule init && git submodule update --init --recursive --depth=1
-   ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
-
-### Localization
-
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+Build requirements are listed in the upstream Telegram Android compilation guide. The repository's GitHub Actions workflow can also build the APK and upload it as an artifact.
