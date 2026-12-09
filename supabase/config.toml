@@ -1,7 +1,0 @@
-project_id = "jdspifgirznhyhcxtkdi"
-
-[functions.rozygram-api]
-verify_jwt = false
-
-[functions.rozygram-notifications]
-verify_jwt = false
